@@ -1,0 +1,104 @@
+import { createServer } from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { chromium } from 'playwright'
+import { verifyBrowserRelease } from './browser-release-lib.mjs'
+
+const releaseDir = resolve(process.cwd(), 'browser-release')
+const { manifest } = await verifyBrowserRelease({ releaseDir })
+const artifact = await readFile(resolve(releaseDir, manifest.artifact.file))
+const observations = []
+
+const server = createServer((request, response) => {
+  const url = new URL(request.url ?? '/', 'http://127.0.0.1')
+  observations.push(url.pathname)
+  if (url.pathname === '/valid' || url.pathname === '/tampered' || url.pathname === '/missing') {
+    const assetPath = url.pathname === '/missing' ? '/missing-asset.js' : '/asset.js'
+    response.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Security-Policy': "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'",
+      'Cache-Control': 'no-store',
+    })
+    response.end(`<!doctype html><meta charset="utf-8"><script src="${assetPath}" integrity="${manifest.artifact.integrity}"></script>`)
+    return
+  }
+  if (url.pathname === '/asset.js') {
+    response.writeHead(200, { 'Content-Type': 'application/javascript', 'Cache-Control': 'no-store' })
+    response.end(request.headers.referer?.endsWith('/tampered')
+      ? Buffer.concat([artifact, Buffer.from('\n/* tampered */\n')])
+      : artifact)
+    return
+  }
+  response.writeHead(404, { 'Content-Type': 'text/plain' })
+  response.end('not found')
+})
+
+let browser
+try {
+  await new Promise((resolveListen, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolveListen)
+  })
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('Browser release server did not bind')
+  const origin = `http://127.0.0.1:${address.port}`
+  browser = await chromium.launch({ headless: true })
+
+  const valid = await browser.newPage()
+  await valid.goto(`${origin}/valid`, { waitUntil: 'networkidle' })
+  const validResult = await valid.evaluate(async () => {
+    const release = globalThis.__ATLASSET_CRYPTO_RELEASE__
+    if (!release) return { ok: false, reason: 'release global missing' }
+    const account = {
+      deploymentId: 'atlaset-m2-test',
+      ownerId: '123e4567-e89b-42d3-a456-426614174000',
+      rootEpoch: 4,
+    }
+    const context = release.api.createOpaqueCredentialContext(account, 7)
+    const start = await release.api.startOpaqueRegistration('browser artifact password', context)
+    start.handle.dispose()
+    const root = await release.api.createAccountRoot()
+    const publicKey = await release.api.deriveRecoveryProofPublicKey(root, account)
+    root.dispose()
+    const checks = {
+      schema: release.schemaVersion === 1,
+      version: release.packageVersion === '0.3.0-candidate.1',
+      profile: release.opaqueProfileId === 'atlaset-opaque-v2-serenity-1.1.0-ristretto255-sha512-argon2id-m65536-t3-p4',
+      opaque: typeof start.registrationRequest === 'string',
+      stableRoot: typeof publicKey === 'string',
+    }
+    return { ok: Object.values(checks).every(Boolean), reason: JSON.stringify(checks) }
+  })
+  if (!validResult.ok) throw new Error(`Valid artifact failed: ${validResult.reason ?? 'crypto control'}`)
+  await valid.close()
+
+  for (const scenario of ['tampered', 'missing']) {
+    const page = await browser.newPage()
+    await page.goto(`${origin}/${scenario}`, { waitUntil: 'networkidle' })
+    if (await page.evaluate(() => Boolean(globalThis.__ATLASSET_CRYPTO_RELEASE__))) {
+      throw new Error(`${scenario} artifact unexpectedly installed the crypto release`)
+    }
+    await page.close()
+  }
+
+  const allowed = new Set(['/valid', '/tampered', '/missing', '/asset.js', '/missing-asset.js'])
+  const unexpected = observations.filter((path) => !allowed.has(path))
+  if (unexpected.length > 0) throw new Error(`Artifact made unexpected requests: ${unexpected.join(', ')}`)
+  if (observations.filter((path) => path === '/asset.js').length !== 2) {
+    throw new Error('Expected one valid and one tampered artifact request')
+  }
+
+  console.log(JSON.stringify({
+    browser: 'chromium',
+    checks: [
+      'SRI-valid self-contained artifact performs OPAQUE and stable-root operations',
+      'tampered artifact installs no release global',
+      'missing artifact installs no release global',
+      'artifact performs no secondary network request',
+    ],
+    requests: observations,
+  }, null, 2))
+} finally {
+  await browser?.close()
+  await new Promise((resolveClose) => server.close(resolveClose))
+}

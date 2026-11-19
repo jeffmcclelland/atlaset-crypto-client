@@ -11,10 +11,12 @@ root-proof, grant or browser-artifact code, read:
 `CURRENT.md` is authoritative for the current milestone and next action. Do not
 restart WP0 fixture research from this repository.
 
-For M1, implement only the versioned candidate protocol and public vectors named
-there. Do not publish a package, contact a reviewer, choose a hosted key service,
-or claim the candidate is frozen before independent review. Use focused unit,
-type, build and interoperability checks; keep raw logs outside Git and update the
+Work only on the milestone named by `CURRENT.md`. For M2, preserve the M1
+protocol candidate and implement only the deterministic self-contained browser
+artifact, manifest/verifier, and focused integrity checks. Do not publish a
+package, contact a reviewer, choose a hosted key service, deploy an artifact, or
+claim the candidate is frozen before independent review. Use focused unit, type,
+build and interoperability checks; keep raw logs outside Git and update the
 Atlaset `CURRENT.md` only at the coherent cross-repository checkpoint.
 
 All browser-only secret-custody, downgrade denial, purpose separation, canonical

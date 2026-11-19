@@ -20,6 +20,7 @@
   "files": [
     "dist",
     "docs",
+    "browser-release",
     "vectors",
     "README.md",
     "LICENSE"
@@ -31,7 +32,11 @@
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "vectors:generate": "vite build && tsc -p tsconfig.build.json --emitDeclarationOnly && node scripts/generate-recovery-v2-vectors.mjs",
-    "test:browser-vectors": "node scripts/test-browser-vectors.mjs"
+    "test:browser-vectors": "node scripts/test-browser-vectors.mjs",
+    "build:browser-release": "node scripts/build-browser-release.mjs",
+    "verify:browser-release": "node scripts/verify-browser-release.mjs",
+    "test:browser-release-repro": "node scripts/test-reproducible-browser-release.mjs",
+    "test:browser-release": "node scripts/test-browser-release.mjs"
   },
   "dependencies": {
     "@scure/base": "2.4.0",
