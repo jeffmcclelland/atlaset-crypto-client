@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "releaseId": "atlaset-crypto-client@0.3.0-candidate.1",
+  "package": {
+    "name": "atlaset-crypto-client",
+    "version": "0.3.0-candidate.1"
+  },
+  "protocol": {
+    "version": 2,
+    "opaqueProfileId": "atlaset-opaque-v2-serenity-1.1.0-ristretto255-sha512-argon2id-m65536-t3-p4",
+    "sourceCommit": "fe3c1760c6d7d64b6a4598bf6fe2278f1fbd932d",
+    "buildSourceCommit": "099b6c9e5f82fc2d74f7415accb7a8408fc1a8da"
+  },
+  "artifact": {
+    "file": "atlaset-crypto.a09f3a2eb9f2363511c6139061e1b72c4cfad31546f4e7690dfd601307cc963a.js",
+    "format": "iife",
+    "global": "__ATLASSET_CRYPTO_RELEASE__",
+    "bytes": 1492833,
+    "sha256": "a09f3a2eb9f2363511c6139061e1b72c4cfad31546f4e7690dfd601307cc963a",
+    "sha384": "f03b6cabf9b442b9614b72c5930f5d7cc82b9297ac74dd83cf1a3a59f991ac79531fd7c4f8e4340802010e4bc847ad11",
+    "integrity": "sha384-8Dtsq/m0QrlhS3LFkw9dfMgrkpesdN2Dzxo6WfmRrHlTH9fE+OQ0CAIBDkvIR60R"
+  },
+  "sbom": {
+    "file": "crypto-sbom.cdx.json",
+    "format": "CycloneDX-1.6",
+    "sha256": "abb70ed3e4b975a51598e7f6016770cd08448f668ec4511f04830b6568f842ce"
+  },
+  "inputs": {
+    "packageJsonSha256": "80392e22a70f4dd4a21c4485e13cb800f14345bf74bef367ebc8664d93dd1e36",
+    "packageLockSha256": "b534df81256db386e52a53aa6cfdbdcb2ac455283d142688a1525d43b9a6ad48",
+    "recoveryVector": {
+      "file": "vectors/recovery-v2-candidate-v1.json",
+      "sha256": "729741ebddde75bbad36b9da69a3100f8c43110ae7517a7ff36d4bcfeaf516d9"
+    }
+  },
+  "build": {
+    "command": "npm run build:browser-release",
+    "node": "24.22.1",
+    "npm": "11.13.0",
+    "vite": "7.3.7",
+    "target": "es2022"
+  }
+}
