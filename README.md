@@ -1,46 +1,61 @@
 # atlaset-crypto-client
 
-Auditable client-side cryptography helpers for Atlaset.
+Auditable browser cryptography for Atlaset. Version `0.3.0-candidate.1` is the
+review-gated recovery and inheritance v2 candidate; it is not published, frozen,
+or approved for production use.
 
-This package is the public implementation boundary for Atlaset's security-critical browser crypto:
+## Candidate protocol
 
-- MEK derivation from user password and per-user random salt using libsodium Argon2id.
-- OEK generation and wrapping/unwrapping with the MEK.
-- Data encryption/decryption envelopes using libsodium secretbox.
-- Sealed-box wrapping for sharing OEKs with recipients.
-- Shamir Secret Sharing helpers for recovery flows.
+The package root now exposes the v2 contract:
 
-Application code should import these helpers from `atlaset-crypto-client` rather than calling `libsodium-wrappers-sumo` or `shamir-secret-sharing` directly.
+- Serenity OPAQUE `1.1.0` client registration/login with an explicit
+  Ristretto255/SHA-512/Argon2id profile and private export-key handles;
+- fixed-order canonical account/purpose/generation contexts;
+- HKDF-SHA-256 subkeys and XChaCha20-Poly1305-IETF envelopes;
+- stable account-root creation, password wrapping and ordinary-password rewrap;
+- BIP39 English 12-word recovery kits using raw 128-bit entropy;
+- Ed25519 root-possession proofs bound to the complete recovery mutation;
+- 128-bit Crockford transfer codes with a domain-separated 20-bit checksum;
+- complementary recovery-contact packets and context-bound X25519 sealed grants.
 
-## Recovery Share Integrity
+Secret handles serialize as empty objects and expose only `dispose` and
+`isDisposed`. They reduce accidental leakage; they are not an enclave or a
+security boundary against hostile same-origin JavaScript.
 
-`createRecoveryShares` returns self-contained versioned share tokens. Each token
-includes threshold metadata and an HMAC-SHA-256 verification tag for the MEK, so
-`reconstructMEK` can reject insufficient or tampered share sets before returning
-a key to callers.
+The exact candidate profile, wire formats, source provenance and known limits are
+in [`docs/recovery-v2-candidate.md`](docs/recovery-v2-candidate.md). Synthetic
+public vectors are in
+[`vectors/recovery-v2-candidate-v1.json`](vectors/recovery-v2-candidate-v1.json).
 
-Legacy raw-hex shares from pre-`0.2.0` releases are rejected by default because
-they do not carry verification metadata. Callers that need a migration window
-can pass `threshold` plus `verificationTag`, or explicitly set
-`allowUnverifiedLegacyShares: true` for old data that cannot be verified.
+## Legacy migration boundary
 
-## Development
+The pre-v2 password-derived MEK, secretbox, Shamir and raw sharing helpers are no
+longer package-root exports. Explicit migration code may import them only from:
 
-```sh
-npm install
-npm test
-npm run build
+```ts
+import { deriveMEKFromPassword } from 'atlaset-crypto-client/legacy-migration'
 ```
 
-## Release Verification
+New recovery or inheritance code must never use that subpath.
 
-For source auditability, reviewers can check out a tagged release, install dependencies, run the tests, and build the package:
+## Verification
+
+Use Node 24:
 
 ```sh
-git checkout v0.2.0
 npm ci
 npm test
+npm run typecheck
+npm run vectors:generate
+npm run test:browser-vectors
 npm run build
+npm audit
 ```
 
-Atlaset's main app consumes tagged versions of this package. A later release step will also publish a dedicated SRI-checkable browser bundle for production integrity verification.
+`vectors:generate` must leave the committed vector byte-identical. The browser
+check regenerates the same vectors in Chromium and performs a real Serenity
+registration/login/export-key/root-open flow.
+
+Package publication, an SRI/self-contained browser artifact, app integration and
+production operation are separate milestones. Independent cryptographic review
+is required before this candidate is frozen or released.

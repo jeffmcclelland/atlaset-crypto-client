@@ -1,6 +1,6 @@
 {
   "name": "atlaset-crypto-client",
-  "version": "0.2.0",
+  "version": "0.3.0-candidate.1",
   "description": "Auditable client-side cryptography helpers for Atlaset.",
   "license": "Apache-2.0",
   "type": "module",
@@ -11,10 +11,16 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./legacy-migration": {
+      "types": "./dist/legacyMigration.d.ts",
+      "import": "./dist/legacy-migration.js"
     }
   },
   "files": [
     "dist",
+    "docs",
+    "vectors",
     "README.md",
     "LICENSE"
   ],
@@ -23,15 +29,21 @@
     "prepare": "npm run build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "vectors:generate": "vite build && tsc -p tsconfig.build.json --emitDeclarationOnly && node scripts/generate-recovery-v2-vectors.mjs",
+    "test:browser-vectors": "node scripts/test-browser-vectors.mjs"
   },
   "dependencies": {
+    "@scure/base": "2.4.0",
+    "@scure/bip39": "2.4.0",
+    "@serenity-kit/opaque": "1.1.0",
     "libsodium-wrappers-sumo": "0.7.15",
     "shamir-secret-sharing": "0.0.4"
   },
   "devDependencies": {
+    "playwright": "1.60.0",
     "typescript": "~5.9.3",
-    "vite": "^7.2.2",
-    "vitest": "^4.0.15"
+    "vite": "7.3.7",
+    "vitest": "4.1.12"
   }
 }

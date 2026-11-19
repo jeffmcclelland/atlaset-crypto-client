@@ -1,0 +1,258 @@
+import { OPAQUE_CANDIDATE_PROFILE_ID, RECOVERY_PROTOCOL_VERSION } from './protocolProfile'
+import {
+  canonicalJsonBytes,
+  copyBytes,
+  decodeBase64Url,
+  equalBytes,
+} from './protocolEncoding'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+const DEPLOYMENT_ID = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/
+const CONTEXT_CONSTRUCTOR = Symbol('atlaset-protocol-context-constructor')
+
+export type ProtocolContextKind =
+  | 'opaque-credential'
+  | 'password-root'
+  | 'word-root'
+  | 'recovery-proof-key'
+  | 'recovery-proof'
+  | 'contact-root'
+  | 'contact-transfer'
+  | 'inheritance-grant'
+
+export interface AccountContext {
+  deploymentId: string
+  ownerId: string
+  rootEpoch: number
+}
+
+export class ProtocolContext<K extends ProtocolContextKind = ProtocolContextKind> {
+  readonly kind: K
+  #bytes: Uint8Array
+
+  constructor(constructorToken: typeof CONTEXT_CONSTRUCTOR, kind: K, bytes: Uint8Array) {
+    if (constructorToken !== CONTEXT_CONSTRUCTOR) {
+      throw new Error('Protocol contexts must be created by a fixed-schema context builder')
+    }
+    this.kind = kind
+    this.#bytes = copyBytes(bytes)
+    Object.freeze(this)
+  }
+
+  bytes(): Uint8Array {
+    return copyBytes(this.#bytes)
+  }
+
+  equals(other: ProtocolContext): boolean {
+    return equalBytes(this.#bytes, other.#bytes)
+  }
+}
+
+function createContext<K extends ProtocolContextKind>(
+  kind: K,
+  account: AccountContext,
+  fields: readonly unknown[],
+): ProtocolContext<K> {
+  validateAccountContext(account)
+  return new ProtocolContext(
+    CONTEXT_CONSTRUCTOR,
+    kind,
+    canonicalJsonBytes([
+      'atlaset',
+      RECOVERY_PROTOCOL_VERSION,
+      account.deploymentId,
+      kind,
+      account.ownerId,
+      account.rootEpoch,
+      ...fields,
+    ]),
+  )
+}
+
+export function assertCanonicalUuid(value: string, label: string): void {
+  if (typeof value !== 'string' || !UUID.test(value)) {
+    throw new Error(`${label} must be a canonical lowercase UUID`)
+  }
+}
+
+export function assertSafeEpoch(value: number, label: string): void {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new Error(`${label} must be a safe non-negative integer`)
+  }
+}
+
+export function assertDigest(value: string, label: string): void {
+  try {
+    decodeBase64Url(value, 32)
+  } catch {
+    throw new Error(`${label} must be a canonical 32-byte base64url digest`)
+  }
+}
+
+export function validateAccountContext(account: AccountContext): void {
+  if (typeof account.deploymentId !== 'string' || !DEPLOYMENT_ID.test(account.deploymentId)) {
+    throw new Error('deploymentId must be a canonical deployment identifier')
+  }
+  assertCanonicalUuid(account.ownerId, 'ownerId')
+  assertSafeEpoch(account.rootEpoch, 'rootEpoch')
+}
+
+export function createOpaqueCredentialContext(
+  account: AccountContext,
+  credentialGeneration: number,
+): ProtocolContext<'opaque-credential'> {
+  assertSafeEpoch(credentialGeneration, 'credentialGeneration')
+  return createContext('opaque-credential', account, [
+    OPAQUE_CANDIDATE_PROFILE_ID,
+    credentialGeneration,
+  ])
+}
+
+export function createPasswordRootContext(
+  account: AccountContext,
+  credentialGeneration: number,
+): ProtocolContext<'password-root'> {
+  assertSafeEpoch(credentialGeneration, 'credentialGeneration')
+  return createContext('password-root', account, [
+    OPAQUE_CANDIDATE_PROFILE_ID,
+    credentialGeneration,
+  ])
+}
+
+export function createWordRootContext(
+  account: AccountContext,
+  kitEpoch: number,
+): ProtocolContext<'word-root'> {
+  assertSafeEpoch(kitEpoch, 'kitEpoch')
+  return createContext('word-root', account, [kitEpoch])
+}
+
+export function createRecoveryProofKeyContext(
+  account: AccountContext,
+): ProtocolContext<'recovery-proof-key'> {
+  return createContext('recovery-proof-key', account, [])
+}
+
+export interface RecoveryProofChallenge {
+  operationId: string
+  nonceB64u: string
+  expiresAt: number
+  expectedSecurityEpoch: number
+  expectedRelationshipEpoch: number
+  newCredentialGeneration: number
+  newOpaqueRegistrationDigestB64u: string
+  newPasswordEnvelopeDigestB64u: string
+  factorResetPolicy: 'replace-all'
+  replacementKeyManifestDigestB64u: string
+}
+
+export function createRecoveryProofContext(
+  account: AccountContext,
+  challenge: RecoveryProofChallenge,
+): ProtocolContext<'recovery-proof'> {
+  assertCanonicalUuid(challenge.operationId, 'operationId')
+  decodeBase64Url(challenge.nonceB64u, 32)
+  assertSafeEpoch(challenge.expiresAt, 'expiresAt')
+  assertSafeEpoch(challenge.expectedSecurityEpoch, 'expectedSecurityEpoch')
+  assertSafeEpoch(challenge.expectedRelationshipEpoch, 'expectedRelationshipEpoch')
+  assertSafeEpoch(challenge.newCredentialGeneration, 'newCredentialGeneration')
+  assertDigest(challenge.newOpaqueRegistrationDigestB64u, 'newOpaqueRegistrationDigestB64u')
+  assertDigest(challenge.newPasswordEnvelopeDigestB64u, 'newPasswordEnvelopeDigestB64u')
+  if (challenge.factorResetPolicy !== 'replace-all') {
+    throw new Error('factorResetPolicy must be replace-all')
+  }
+  assertDigest(challenge.replacementKeyManifestDigestB64u, 'replacementKeyManifestDigestB64u')
+  return createContext('recovery-proof', account, [
+    challenge.operationId,
+    challenge.nonceB64u,
+    challenge.expiresAt,
+    challenge.expectedSecurityEpoch,
+    challenge.expectedRelationshipEpoch,
+    challenge.newCredentialGeneration,
+    challenge.newOpaqueRegistrationDigestB64u,
+    challenge.newPasswordEnvelopeDigestB64u,
+    challenge.factorResetPolicy,
+    challenge.replacementKeyManifestDigestB64u,
+  ])
+}
+
+export interface ContactRootContextInput {
+  relationshipId: string
+  helperId: string
+  helperKeyId: string
+  relationshipEpoch: number
+}
+
+export function createContactRootContext(
+  account: AccountContext,
+  input: ContactRootContextInput,
+): ProtocolContext<'contact-root'> {
+  assertCanonicalUuid(input.relationshipId, 'relationshipId')
+  assertCanonicalUuid(input.helperId, 'helperId')
+  assertCanonicalUuid(input.helperKeyId, 'helperKeyId')
+  assertSafeEpoch(input.relationshipEpoch, 'relationshipEpoch')
+  return createContext('contact-root', account, [
+    input.relationshipId,
+    input.helperId,
+    input.helperKeyId,
+    input.relationshipEpoch,
+  ])
+}
+
+export interface ContactTransferContextInput extends ContactRootContextInput {
+  requestId: string
+  requestEpoch: number
+  requestingDeviceKeyDigestB64u: string
+  expiresAt: number
+}
+
+export function createContactTransferContext(
+  account: AccountContext,
+  input: ContactTransferContextInput,
+): ProtocolContext<'contact-transfer'> {
+  const rootContext = createContactRootContext(account, input)
+  void rootContext
+  assertCanonicalUuid(input.requestId, 'requestId')
+  assertSafeEpoch(input.requestEpoch, 'requestEpoch')
+  assertDigest(input.requestingDeviceKeyDigestB64u, 'requestingDeviceKeyDigestB64u')
+  assertSafeEpoch(input.expiresAt, 'expiresAt')
+  return createContext('contact-transfer', account, [
+    input.relationshipId,
+    input.helperId,
+    input.helperKeyId,
+    input.relationshipEpoch,
+    input.requestId,
+    input.requestEpoch,
+    input.requestingDeviceKeyDigestB64u,
+    input.expiresAt,
+  ])
+}
+
+export interface InheritanceGrantContextInput {
+  recipientId: string
+  recipientKeyId: string
+  objectId: string
+  objectVersion: number
+  scopeEpoch: number
+  grantEpoch: number
+}
+
+export function createInheritanceGrantContext(
+  account: AccountContext,
+  input: InheritanceGrantContextInput,
+): ProtocolContext<'inheritance-grant'> {
+  assertCanonicalUuid(input.recipientId, 'recipientId')
+  assertCanonicalUuid(input.recipientKeyId, 'recipientKeyId')
+  assertCanonicalUuid(input.objectId, 'objectId')
+  assertSafeEpoch(input.objectVersion, 'objectVersion')
+  assertSafeEpoch(input.scopeEpoch, 'scopeEpoch')
+  assertSafeEpoch(input.grantEpoch, 'grantEpoch')
+  return createContext('inheritance-grant', account, [
+    input.recipientId,
+    input.recipientKeyId,
+    input.objectId,
+    input.objectVersion,
+    input.scopeEpoch,
+    input.grantEpoch,
+  ])
+}

@@ -3,12 +3,22 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   build: {
     lib: {
-      entry: 'src/index.ts',
+      entry: {
+        index: 'src/index.ts',
+        'legacy-migration': 'src/legacyMigration.ts',
+      },
       formats: ['es'],
-      fileName: () => 'index.js',
+      fileName: (_format, entryName) => `${entryName}.js`,
     },
     rollupOptions: {
-      external: ['libsodium-wrappers-sumo', 'shamir-secret-sharing'],
+      external: [
+        '@scure/base',
+        '@scure/bip39',
+        '@scure/bip39/wordlists/english.js',
+        '@serenity-kit/opaque',
+        'libsodium-wrappers-sumo',
+        'shamir-secret-sharing',
+      ],
     },
     sourcemap: true,
   },

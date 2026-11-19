@@ -1,0 +1,60 @@
+declare const CONTEXT_CONSTRUCTOR: unique symbol;
+export type ProtocolContextKind = 'opaque-credential' | 'password-root' | 'word-root' | 'recovery-proof-key' | 'recovery-proof' | 'contact-root' | 'contact-transfer' | 'inheritance-grant';
+export interface AccountContext {
+    deploymentId: string;
+    ownerId: string;
+    rootEpoch: number;
+}
+export declare class ProtocolContext<K extends ProtocolContextKind = ProtocolContextKind> {
+    #private;
+    readonly kind: K;
+    constructor(constructorToken: typeof CONTEXT_CONSTRUCTOR, kind: K, bytes: Uint8Array);
+    bytes(): Uint8Array;
+    equals(other: ProtocolContext): boolean;
+}
+export declare function assertCanonicalUuid(value: string, label: string): void;
+export declare function assertSafeEpoch(value: number, label: string): void;
+export declare function assertDigest(value: string, label: string): void;
+export declare function validateAccountContext(account: AccountContext): void;
+export declare function createOpaqueCredentialContext(account: AccountContext, credentialGeneration: number): ProtocolContext<'opaque-credential'>;
+export declare function createPasswordRootContext(account: AccountContext, credentialGeneration: number): ProtocolContext<'password-root'>;
+export declare function createWordRootContext(account: AccountContext, kitEpoch: number): ProtocolContext<'word-root'>;
+export declare function createRecoveryProofKeyContext(account: AccountContext): ProtocolContext<'recovery-proof-key'>;
+export interface RecoveryProofChallenge {
+    operationId: string;
+    nonceB64u: string;
+    expiresAt: number;
+    expectedSecurityEpoch: number;
+    expectedRelationshipEpoch: number;
+    newCredentialGeneration: number;
+    newOpaqueRegistrationDigestB64u: string;
+    newPasswordEnvelopeDigestB64u: string;
+    factorResetPolicy: 'replace-all';
+    replacementKeyManifestDigestB64u: string;
+}
+export declare function createRecoveryProofContext(account: AccountContext, challenge: RecoveryProofChallenge): ProtocolContext<'recovery-proof'>;
+export interface ContactRootContextInput {
+    relationshipId: string;
+    helperId: string;
+    helperKeyId: string;
+    relationshipEpoch: number;
+}
+export declare function createContactRootContext(account: AccountContext, input: ContactRootContextInput): ProtocolContext<'contact-root'>;
+export interface ContactTransferContextInput extends ContactRootContextInput {
+    requestId: string;
+    requestEpoch: number;
+    requestingDeviceKeyDigestB64u: string;
+    expiresAt: number;
+}
+export declare function createContactTransferContext(account: AccountContext, input: ContactTransferContextInput): ProtocolContext<'contact-transfer'>;
+export interface InheritanceGrantContextInput {
+    recipientId: string;
+    recipientKeyId: string;
+    objectId: string;
+    objectVersion: number;
+    scopeEpoch: number;
+    grantEpoch: number;
+}
+export declare function createInheritanceGrantContext(account: AccountContext, input: InheritanceGrantContextInput): ProtocolContext<'inheritance-grant'>;
+export {};
+//# sourceMappingURL=protocolContext.d.ts.map

@@ -1,0 +1,127 @@
+# Recovery and inheritance v2 crypto candidate
+
+Status: `0.3.0-candidate.1`, implementation complete for M1 verification and
+**requires independent review** before freeze or publication.
+
+## Exact OPAQUE candidate
+
+| Field | Candidate value |
+| --- | --- |
+| JS package | `@serenity-kit/opaque@1.1.0` |
+| npm integrity | `sha512-Y6v/+hRMn0MdMEk5+/ArM0vPIiFfFEbdTZc7oAx+cWyvGODGezAQ/sMjXBVogf7NsS9z9EV0Ve5paZCVULuedw==` |
+| Upstream tag commit | `ca1cb22f03b9e456159ce367e2975124f87f5ad8` |
+| Core source constraint | `opaque-ke = 4.0.0` with `argon2` feature; the tag does not retain `Cargo.lock` |
+| OPRF | Ristretto255 / SHA-512 |
+| AKE | 3DH Ristretto255 / SHA-512 |
+| KSF | Argon2id v1.3, memory `65536 KiB`, iterations `3`, parallelism `4` |
+| Password input | Original JavaScript string; no trimming, case change, prehash or app normalization |
+| Export key | 64 bytes, strict unpadded base64url at the upstream boundary; raw bytes remain in a private handle |
+| Profile ID | `atlaset-opaque-v2-serenity-1.1.0-ristretto255-sha512-argon2id-m65536-t3-p4` |
+
+The runtime artifact bytes and npm integrity are exact. Upstream source at the tag
+declares the suite above, but its missing Rust lockfile means the reviewer must
+reconcile the compiled npm artifact/provenance with resolved Rust dependencies.
+That is a review item, not a reason to silently claim a stronger provenance
+property.
+
+OPAQUE client and server identifiers are fixed JSON arrays containing the exact
+canonical `opaque-credential` context. The package passes
+`memory-constrained` explicitly at client finish. A different/missing profile is
+not negotiated from server input. Failed v2 authentication never selects a legacy
+password path.
+
+## Canonical bytes and purposes
+
+Every context is UTF-8 bytes of:
+
+```text
+JSON.stringify(["atlaset", 2, deploymentId, kind, ownerUuid, rootEpoch, ...fields])
+```
+
+UUIDs are canonical lower-case stored UUIDs. Epochs, generations, versions and
+timestamps are safe non-negative integers. Digests are strict unpadded base64url
+of 32 bytes. Each builder enforces a fixed field count/order:
+
+| Kind | Trailing fields |
+| --- | --- |
+| `opaque-credential` | profile ID, credential generation |
+| `password-root` | profile ID, credential generation |
+| `word-root` | kit epoch |
+| `recovery-proof-key` | none |
+| `recovery-proof` | operation, nonce, expiry, security/relationship epochs, new generation, registration/envelope digests, `replace-all`, replacement-manifest digest |
+| `contact-root` | relationship, helper, helper-key and relationship epoch |
+| `contact-transfer` | contact fields plus request, request epoch, device-key digest and expiry |
+| `inheritance-grant` | recipient, recipient-key, object, object version, scope epoch and grant epoch |
+
+HKDF is SHA-256 with `salt = SHA256(contextBytes)`, 32-byte output and one exact
+UTF-8 purpose label:
+
+- `atlaset/password-root-wrap/v2`
+- `atlaset/word-root-wrap/v2`
+- `atlaset/recovery-proof/v2`
+- `atlaset/server-root-wrap/v1`
+- `atlaset/contact-transfer/v1`
+
+New symmetric envelopes are exactly:
+
+```json
+{"v":2,"alg":"xchacha20poly1305-ietf","nonce_b64u":"…","ciphertext_b64u":"…"}
+```
+
+They use a fresh 24-byte nonce, strict unpadded base64url and the complete context
+bytes as AEAD additional data. Unknown versions/algorithms, extra/missing fields,
+noncanonical encoding, oversized payloads, wrong purpose and wrong generation fail
+before useful plaintext is returned.
+
+## Recovery and grant contracts
+
+- The account root is random and 32 bytes. Ordinary password change rewraps the
+  same root under a new OPAQUE export key and credential-generation context.
+- Recovery phrases are `@scure/bip39@2.4.0` English 12-word phrases from raw
+  128-bit entropy. The wallet-seed/PBKDF2 API is not used.
+- The root-proof Ed25519 seed is derived from the root and
+  `recovery-proof-key` context. The signature covers SHA-256 of the exact complete
+  recovery mutation context and expires with the server challenge.
+- Transfer codes contain 26 unpadded Crockford symbols for 128 random bits plus
+  four checksum symbols from the first 20 bits of
+  `SHA256("atlaset-transfer-code-v2" || secret)`. Display is five groups of six.
+  Parsing accepts ASCII spaces/hyphens, case folding and Crockford `O/I/L`
+  aliases; it re-encodes to enforce canonical padding and verifies the checksum.
+- Contact packets keep the 32-byte service complement separate from the
+  helper-sealed protected root envelope. Neither part alone opens the root.
+- Sealed grants use libsodium X25519 sealed boxes and embed the exact canonical
+  context inside the sealed plaintext. Sealed boxes do not authenticate the
+  sender; the production owner-signed manifest remains required at integration.
+
+## Public vectors and executed boundary
+
+`vectors/recovery-v2-candidate-v1.json` contains synthetic public inputs and
+deterministic expected context, HKDF, XChaCha, BIP39, Ed25519, transfer and sealed-
+box outputs. Its private recipient key and account root are deliberately public
+test data and must never be reused.
+
+The Node suite regenerates the complete vector object and opens every relevant
+artifact. The Chromium check independently regenerates it and runs a real
+Serenity registration/login with a Unicode, leading/trailing-space password,
+opens the same random root using the registration and login export keys and never
+returns a session key or raw export/root bytes through the public result.
+
+Required negatives include profile/downgrade, wrong purpose/generation,
+noncanonical/malformed encoding, BIP39 checksum, transfer checksum/padding,
+recovery mutation substitution, recipient substitution and grant-context
+substitution.
+
+## Explicit limits and next gates
+
+- This is candidate source and public vector evidence, not an independent review,
+  release, package publication or deployed application path.
+- The package still depends on normal same-origin JavaScript integrity. M2 must
+  produce the deterministic self-contained browser artifact, manifest/verifier
+  and fail-closed SRI loader.
+- M3 supplies durable server state, coordinator policy, shared revocation and the
+  production private-Broadcast adapter. This package contains no Supabase, email,
+  analytics or endpoint code.
+- Contact pairing/manifest ceremony, inheritance catalogue completeness, root/key
+  hierarchy rotation and migration orchestration remain M5–M7 application work.
+- Legacy helpers remain available only through the explicit
+  `legacy-migration` subpath and are not approved for new v2 flows.

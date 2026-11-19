@@ -1,6 +1,13 @@
-export { deriveMEKFromPassword } from './keyDerivation';
-export { OEKManager, oekManager } from './oekManager';
-export { encryptData, decryptData, type EncryptedEnvelope } from './dataEncryption';
-export { createRecoveryShares, reconstructMEK, type RecoveryShare, type ReconstructMEKOptions, } from './shamir';
-export { generateSharingKeypair, wrapOEKForRecipient, unwrapOEKForRecipient, type SharingKeypair, } from './sharingCrypto';
+export { RECOVERY_PROTOCOL_VERSION, OPAQUE_CANDIDATE_PROFILE_ID, OPAQUE_CANDIDATE_PROFILE, } from './protocolProfile';
+export { ProtocolContext, createOpaqueCredentialContext, createPasswordRootContext, createWordRootContext, createRecoveryProofKeyContext, createRecoveryProofContext, createContactRootContext, createContactTransferContext, createInheritanceGrantContext, type ProtocolContextKind, type AccountContext, type RecoveryProofChallenge, type ContactRootContextInput, type ContactTransferContextInput, type InheritanceGrantContextInput, } from './protocolContext';
+export { AccountRootHandle, OpaqueExportKeyHandle, TransferSecretHandle, RecipientPrivateKeyHandle, } from './secretHandles';
+export { opaqueProtocolIdentifiers, importOpaqueExportKey, startOpaqueRegistration, startOpaqueLogin, OpaqueRegistrationHandle, OpaqueLoginHandle, type OpaqueProtocolIdentifiers, type OpaqueRegistrationStart, type OpaqueRegistrationFinish, type OpaqueLoginStart, type OpaqueLoginFinish, } from './opaqueClient';
+export { PROTOCOL_ENVELOPE_ALGORITHM, MAX_PROTOCOL_PLAINTEXT_BYTES, sealProtocolEnvelope, openProtocolEnvelope, digestProtocolEnvelope, type ProtocolEnvelopeV2, } from './protocolEnvelope';
+export { createAccountRoot, createPasswordEnvelope, openPasswordEnvelope, rewrapAccountRoot, } from './accountRoot';
+export { createRecoveryKit, openRecoveryKit, type RecoveryKit } from './recoveryKit';
+export { RECOVERY_PROOF_ALGORITHM, deriveRecoveryProofPublicKey, createRecoveryProof, verifyRecoveryProof, type RecoveryProofV2, } from './recoveryProof';
+export { createTransferCode, parseTransferCode, encryptContactTransfer, openContactTransfer, type TransferCode, } from './transferCode';
+export { SEALED_GRANT_ALGORITHM, generateRecipientKeypair, importRecipientPrivateKey, sealContextBoundGrant, openContextBoundGrant, createInheritanceGrant, openInheritanceGrant, type RecipientKeypair, type SealedGrantV2, } from './inheritanceGrants';
+export { createContactPacket, openContactContribution, openContactPacket, type ContactPacket, } from './recoveryContact';
+export { generateRecoveryV2CandidateVectors } from './publicVectors';
 //# sourceMappingURL=index.d.ts.map
