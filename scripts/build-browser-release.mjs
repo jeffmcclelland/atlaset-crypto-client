@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
-import { buildBrowserRelease, releaseSummary } from './browser-release-lib.mjs'
+import { buildBrowserRelease } from './browser-release-lib.mjs'
+import { releaseSummary } from './browser-release-verify-lib.mjs'
 
 const root = process.cwd()
 const outArg = process.argv.indexOf('--out-dir')

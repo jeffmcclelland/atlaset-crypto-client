@@ -17,10 +17,15 @@
       "import": "./dist/legacy-migration.js"
     }
   },
+  "bin": {
+    "atlaset-verify-crypto-release": "./scripts/verify-browser-release.mjs"
+  },
   "files": [
     "dist",
     "docs",
     "browser-release",
+    "scripts/browser-release-verify-lib.mjs",
+    "scripts/verify-browser-release.mjs",
     "vectors",
     "README.md",
     "LICENSE"

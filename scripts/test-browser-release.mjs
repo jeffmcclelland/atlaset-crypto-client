@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { chromium } from 'playwright'
-import { verifyBrowserRelease } from './browser-release-lib.mjs'
+import { verifyBrowserRelease } from './browser-release-verify-lib.mjs'
 
 const releaseDir = resolve(process.cwd(), 'browser-release')
 const { manifest } = await verifyBrowserRelease({ releaseDir })

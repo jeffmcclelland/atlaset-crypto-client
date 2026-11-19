@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process'
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { buildBrowserRelease, digest, verifyBrowserRelease } from './browser-release-lib.mjs'
+import { buildBrowserRelease } from './browser-release-lib.mjs'
+import { digest, verifyBrowserRelease } from './browser-release-verify-lib.mjs'
 
 const root = process.cwd()
 const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
