@@ -9,7 +9,7 @@
     "version": 2,
     "opaqueProfileId": "atlaset-opaque-v2-serenity-1.1.0-ristretto255-sha512-argon2id-m65536-t3-p4",
     "sourceCommit": "fe3c1760c6d7d64b6a4598bf6fe2278f1fbd932d",
-    "buildSourceCommit": "099b6c9e5f82fc2d74f7415accb7a8408fc1a8da"
+    "buildSourceCommit": "7c2d54e41b593384ea4789837d5499ee16c0917b"
   },
   "artifact": {
     "file": "atlaset-crypto.a09f3a2eb9f2363511c6139061e1b72c4cfad31546f4e7690dfd601307cc963a.js",
@@ -26,8 +26,8 @@
     "sha256": "abb70ed3e4b975a51598e7f6016770cd08448f668ec4511f04830b6568f842ce"
   },
   "inputs": {
-    "packageJsonSha256": "80392e22a70f4dd4a21c4485e13cb800f14345bf74bef367ebc8664d93dd1e36",
-    "packageLockSha256": "b534df81256db386e52a53aa6cfdbdcb2ac455283d142688a1525d43b9a6ad48",
+    "packageJsonSha256": "52d19b098f8628e01212fb3feaf94a30a7bcde08c41744c721d3858c66ac1902",
+    "packageLockSha256": "92302d413ee47914f30ec91395d678ed1a3cb0b37c739586877547db756368bf",
     "recoveryVector": {
       "file": "vectors/recovery-v2-candidate-v1.json",
       "sha256": "729741ebddde75bbad36b9da69a3100f8c43110ae7517a7ff36d4bcfeaf516d9"
