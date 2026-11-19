@@ -325,6 +325,27 @@ describe('recovery kit and root-possession proof', () => {
     ).resolves.toBe(false)
     root.dispose()
   })
+
+  it('signs ordinary password change with preserve and rejects recovery-policy substitution', async () => {
+    const root = accountRootFromBytes(sequence(32, 141))
+    const publicKey = await deriveRecoveryProofPublicKey(root, account)
+    const preserve = challenge({ factorResetPolicy: 'preserve' })
+    const proof = await createRecoveryProof(root, account, preserve)
+    await expect(verifyRecoveryProof(publicKey, account, preserve, proof, 1_900_000_000)).resolves.toBe(true)
+    await expect(
+      verifyRecoveryProof(
+        publicKey,
+        account,
+        { ...preserve, factorResetPolicy: 'replace-all' },
+        proof,
+        1_900_000_000,
+      ),
+    ).resolves.toBe(false)
+    await expect(
+      createRecoveryProof(root, account, { ...preserve, factorResetPolicy: 'unknown' as 'preserve' }),
+    ).rejects.toThrow('factorResetPolicy must be replace-all or preserve')
+    root.dispose()
+  })
 })
 
 describe('transfer code, contact packet and inheritance grant', () => {

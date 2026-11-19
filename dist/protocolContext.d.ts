@@ -29,7 +29,7 @@ export interface RecoveryProofChallenge {
     newCredentialGeneration: number;
     newOpaqueRegistrationDigestB64u: string;
     newPasswordEnvelopeDigestB64u: string;
-    factorResetPolicy: 'replace-all';
+    factorResetPolicy: 'replace-all' | 'preserve';
     replacementKeyManifestDigestB64u: string;
 }
 export declare function createRecoveryProofContext(account: AccountContext, challenge: RecoveryProofChallenge): ProtocolContext<'recovery-proof'>;

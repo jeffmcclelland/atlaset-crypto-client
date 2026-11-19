@@ -1,6 +1,6 @@
 # atlaset-crypto-client
 
-Auditable browser cryptography for Atlaset. Version `0.3.0-candidate.1` is the
+Auditable browser cryptography for Atlaset. Version `0.3.0-candidate.2` is the
 review-gated recovery and inheritance v2 candidate; it is not published, frozen,
 or approved for production use.
 
@@ -14,7 +14,8 @@ The package root now exposes the v2 contract:
 - HKDF-SHA-256 subkeys and XChaCha20-Poly1305-IETF envelopes;
 - stable account-root creation, password wrapping and ordinary-password rewrap;
 - BIP39 English 12-word recovery kits using raw 128-bit entropy;
-- Ed25519 root-possession proofs bound to the complete recovery mutation;
+- Ed25519 root-possession proofs bound to the complete security mutation and its
+  explicit factor-preservation or replacement policy;
 - 128-bit Crockford transfer codes with a domain-separated 20-bit checksum;
 - complementary recovery-contact packets and context-bound X25519 sealed grants.
 

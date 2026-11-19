@@ -22,7 +22,7 @@ export async function verifyBrowserRelease({ root = process.cwd(), releaseDir })
   const fail = (message) => { throw new Error(`Invalid browser release: ${message}`) }
 
   if (manifest.schemaVersion !== BROWSER_RELEASE_SCHEMA_VERSION) fail('unsupported manifest schema')
-  if (manifest.releaseId !== 'atlaset-crypto-client@0.3.0-candidate.1') fail('unexpected release')
+  if (manifest.releaseId !== 'atlaset-crypto-client@0.3.0-candidate.2') fail('unexpected release')
   if (manifest.protocol?.sourceCommit !== PROTOCOL_SOURCE_COMMIT) fail('unexpected protocol source')
   if (manifest.protocol?.opaqueProfileId !== OPAQUE_PROFILE_ID) fail('unexpected OPAQUE profile')
   if (manifest.artifact?.global !== BROWSER_RELEASE_GLOBAL) fail('unexpected browser global')

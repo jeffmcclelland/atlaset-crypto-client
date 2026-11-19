@@ -7,6 +7,7 @@ import {
   createOpaqueCredentialContext,
   createPasswordEnvelope,
   createPasswordRootContext,
+  createRecoveryProof,
   createWordRootContext,
   deriveRecoveryProofPublicKey,
   generateRecoveryV2CandidateVectors,
@@ -80,6 +81,31 @@ async function run() {
       vectors.recoveryProof.proof as RecoveryProofV2,
       1_900_000_000,
     ),
+  )
+  const preserveChallenge = {
+    ...vectors.recoveryProof.challenge,
+    factorResetPolicy: 'preserve' as const,
+  }
+  const preserveProof = await createRecoveryProof(passwordRoot, vectors.account, preserveChallenge)
+  check(
+    'password-change preserve proof verification',
+    await verifyRecoveryProof(
+      vectors.recoveryProof.publicKeyB64u,
+      vectors.account,
+      preserveChallenge,
+      preserveProof,
+      1_900_000_000,
+    ),
+  )
+  check(
+    'password-change proof rejects replace-all substitution',
+    !(await verifyRecoveryProof(
+      vectors.recoveryProof.publicKeyB64u,
+      vectors.account,
+      { ...preserveChallenge, factorResetPolicy: 'replace-all' },
+      preserveProof,
+      1_900_000_000,
+    )),
   )
 
   const transferSecret = await parseTransferCode(vectors.contactTransfer.code)

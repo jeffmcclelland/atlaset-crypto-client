@@ -142,7 +142,7 @@ export interface RecoveryProofChallenge {
   newCredentialGeneration: number
   newOpaqueRegistrationDigestB64u: string
   newPasswordEnvelopeDigestB64u: string
-  factorResetPolicy: 'replace-all'
+  factorResetPolicy: 'replace-all' | 'preserve'
   replacementKeyManifestDigestB64u: string
 }
 
@@ -158,8 +158,8 @@ export function createRecoveryProofContext(
   assertSafeEpoch(challenge.newCredentialGeneration, 'newCredentialGeneration')
   assertDigest(challenge.newOpaqueRegistrationDigestB64u, 'newOpaqueRegistrationDigestB64u')
   assertDigest(challenge.newPasswordEnvelopeDigestB64u, 'newPasswordEnvelopeDigestB64u')
-  if (challenge.factorResetPolicy !== 'replace-all') {
-    throw new Error('factorResetPolicy must be replace-all')
+  if (!['replace-all', 'preserve'].includes(challenge.factorResetPolicy)) {
+    throw new Error('factorResetPolicy must be replace-all or preserve')
   }
   assertDigest(challenge.replacementKeyManifestDigestB64u, 'replacementKeyManifestDigestB64u')
   return createContext('recovery-proof', account, [

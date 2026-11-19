@@ -1,7 +1,7 @@
 import * as api from './index'
 
 export const BROWSER_RELEASE_GLOBAL = '__ATLASSET_CRYPTO_RELEASE__' as const
-export const BROWSER_RELEASE_PACKAGE_VERSION = '0.3.0-candidate.1' as const
+export const BROWSER_RELEASE_PACKAGE_VERSION = '0.3.0-candidate.2' as const
 
 export interface AtlasetCryptoBrowserRelease {
   readonly schemaVersion: 1

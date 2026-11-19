@@ -1,6 +1,6 @@
 # Recovery and inheritance v2 crypto candidate
 
-Status: `0.3.0-candidate.1`, implementation complete for M1 verification and
+Status: `0.3.0-candidate.2`, implementation complete for M1 verification and
 **requires independent review** before freeze or publication.
 
 ## Exact OPAQUE candidate
@@ -48,7 +48,7 @@ of 32 bytes. Each builder enforces a fixed field count/order:
 | `password-root` | profile ID, credential generation |
 | `word-root` | kit epoch |
 | `recovery-proof-key` | none |
-| `recovery-proof` | operation, nonce, expiry, security/relationship epochs, new generation, registration/envelope digests, `replace-all`, replacement-manifest digest |
+| `recovery-proof` | operation, nonce, expiry, security/relationship epochs, new generation, registration/envelope digests, explicit `replace-all` or `preserve` factor policy, replacement-manifest digest |
 | `contact-root` | relationship, helper, helper-key and relationship epoch |
 | `contact-transfer` | contact fields plus request, request epoch, device-key digest and expiry |
 | `inheritance-grant` | recipient, recipient-key, object, object version, scope epoch and grant epoch |
@@ -81,7 +81,9 @@ before useful plaintext is returned.
   128-bit entropy. The wallet-seed/PBKDF2 API is not used.
 - The root-proof Ed25519 seed is derived from the root and
   `recovery-proof-key` context. The signature covers SHA-256 of the exact complete
-  recovery mutation context and expires with the server challenge.
+  security mutation context and expires with the server challenge. Ordinary
+  password change must use `preserve`; factor-replacing recovery must use
+  `replace-all`. Missing, unknown or substituted policy fails verification.
 - Transfer codes contain 26 unpadded Crockford symbols for 128 random bits plus
   four checksum symbols from the first 20 bits of
   `SHA256("atlaset-transfer-code-v2" || secret)`. Display is five groups of six.

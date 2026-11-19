@@ -165,8 +165,8 @@ function we(e) {
   return _("recovery-proof-key", e, []);
 }
 function Z(e, t) {
-  if (w(t.operationId, "operationId"), l(t.nonceB64u, 32), u(t.expiresAt, "expiresAt"), u(t.expectedSecurityEpoch, "expectedSecurityEpoch"), u(t.expectedRelationshipEpoch, "expectedRelationshipEpoch"), u(t.newCredentialGeneration, "newCredentialGeneration"), B(t.newOpaqueRegistrationDigestB64u, "newOpaqueRegistrationDigestB64u"), B(t.newPasswordEnvelopeDigestB64u, "newPasswordEnvelopeDigestB64u"), t.factorResetPolicy !== "replace-all")
-    throw new Error("factorResetPolicy must be replace-all");
+  if (w(t.operationId, "operationId"), l(t.nonceB64u, 32), u(t.expiresAt, "expiresAt"), u(t.expectedSecurityEpoch, "expectedSecurityEpoch"), u(t.expectedRelationshipEpoch, "expectedRelationshipEpoch"), u(t.newCredentialGeneration, "newCredentialGeneration"), B(t.newOpaqueRegistrationDigestB64u, "newOpaqueRegistrationDigestB64u"), B(t.newPasswordEnvelopeDigestB64u, "newPasswordEnvelopeDigestB64u"), !["replace-all", "preserve"].includes(t.factorResetPolicy))
+    throw new Error("factorResetPolicy must be replace-all or preserve");
   return B(t.replacementKeyManifestDigestB64u, "replacementKeyManifestDigestB64u"), _("recovery-proof", e, [
     t.operationId,
     t.nonceB64u,
