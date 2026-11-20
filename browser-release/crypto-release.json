@@ -8,17 +8,17 @@
   "protocol": {
     "version": 2,
     "opaqueProfileId": "atlaset-opaque-v2-serenity-1.1.0-ristretto255-sha512-argon2id-m65536-t3-p4",
-    "sourceCommit": "0f68bbc0b638ee5fae97fc178b5f854e4ead15ca",
-    "buildSourceCommit": "76bdb0a051fc035ab334a5074b7a65299df8a1de"
+    "sourceCommit": "8e774e605027eca70d759169eb2830e887d2b182",
+    "buildSourceCommit": "638f983bb2a1b29034e1469c3cdf5912cd3539b5"
   },
   "artifact": {
-    "file": "atlaset-crypto.2e22bf78e2d5b5a9d17e0583b8703228dbe2f91b72c0e234b5e387f81d7a07f2.js",
+    "file": "atlaset-crypto.73ea136b995998561121b83bbce6ec794ecda85c3b5a380c4d2cfe59338c1d2e.js",
     "format": "iife",
     "global": "__ATLASSET_CRYPTO_RELEASE__",
-    "bytes": 1492867,
-    "sha256": "2e22bf78e2d5b5a9d17e0583b8703228dbe2f91b72c0e234b5e387f81d7a07f2",
-    "sha384": "6587aadd134cbc5ca4283e7f5cc9215bf0b2ec2f116b37e27fd6f4e9102636768280360f10938459f744f155fffe61ad",
-    "integrity": "sha384-ZYeq3RNMvFykKD5/XMkhW/Cy7C8Razfif9b06RAmNnaCgDYPEJOEWfdE8VX//mGt"
+    "bytes": 1493744,
+    "sha256": "73ea136b995998561121b83bbce6ec794ecda85c3b5a380c4d2cfe59338c1d2e",
+    "sha384": "493640c8cc2fbdbe51ba54ef10a2bfb4b841ce92fedfb961445bed9e0fcf91eb56f573611fd65092db5ef438e55b7139",
+    "integrity": "sha384-STZAyMwvvb5RulTvEKK/tLhBzpL+37lhRFvtng/PketW9XNhH9ZQktte9DjlW3E5"
   },
   "sbom": {
     "file": "crypto-sbom.cdx.json",
@@ -30,7 +30,7 @@
     "packageLockSha256": "d600f6ae7b2f2ca8a56fe1b5a6aa1a1f8e24d30533e03e1ea85370033bce3bdf",
     "recoveryVector": {
       "file": "vectors/recovery-v2-candidate-v1.json",
-      "sha256": "729741ebddde75bbad36b9da69a3100f8c43110ae7517a7ff36d4bcfeaf516d9"
+      "sha256": "5a7249dac31a5df8df701911e6de00752f3974c28daf6aad19b36e5728d3b653"
     }
   },
   "build": {
