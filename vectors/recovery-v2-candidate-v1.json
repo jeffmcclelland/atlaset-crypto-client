@@ -37,13 +37,14 @@
     "recoveryEntropyB64u": "CwwNDg8QERITFBUWFxgZGg",
     "transferSecretB64u": "W1xdXl9gYWJjZGVmZ2hpag",
     "transferPayloadB64u": "c3ludGhldGljIHByb3RlY3RlZCBjb250YWN0IHBhY2tldA",
-    "inheritanceOekB64u": "ZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5_gIGCg4Q",
+    "objectOekB64u": "ZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5_gIGCg4Q",
     "recipientPrivateKeyB64u": "c0aZ3IAGdHMG67W4Q4O4hQVvkzXRh5CsgsqhMr3n4Qs",
     "recipientPublicKeyB64u": "wjF5McRvhS-PonQUvcs4QnvA9kQD_JFiWXCuXpC7TEc"
   },
   "contexts": {
     "opaqueCredentialB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsIm9wYXF1ZS1jcmVkZW50aWFsIiwiMTIzZTQ1NjctZTg5Yi00MmQzLWE0NTYtNDI2NjE0MTc0MDAwIiw0LCJhdGxhc2V0LW9wYXF1ZS12Mi1zZXJlbml0eS0xLjEuMC1yaXN0cmV0dG8yNTUtc2hhNTEyLWFyZ29uMmlkLW02NTUzNi10My1wNCIsN10",
     "passwordRootB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsInBhc3N3b3JkLXJvb3QiLCIxMjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLDQsImF0bGFzZXQtb3BhcXVlLXYyLXNlcmVuaXR5LTEuMS4wLXJpc3RyZXR0bzI1NS1zaGE1MTItYXJnb24yaWQtbTY1NTM2LXQzLXA0Iiw3XQ",
+    "objectKeyB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsIm9iamVjdC1rZXkiLCIxMjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLDQsImEyM2U0NTY3LWU4OWItNDJkMy1hNDU2LTQyNjYxNDE3NDAwMCJd",
     "wordRootB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsIndvcmQtcm9vdCIsIjEyM2U0NTY3LWU4OWItNDJkMy1hNDU2LTQyNjYxNDE3NDAwMCIsNCwzXQ",
     "recoveryProofKeyB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsInJlY292ZXJ5LXByb29mLWtleSIsIjEyM2U0NTY3LWU4OWItNDJkMy1hNDU2LTQyNjYxNDE3NDAwMCIsNF0",
     "recoveryProofB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsInJlY292ZXJ5LXByb29mIiwiMTIzZTQ1NjctZTg5Yi00MmQzLWE0NTYtNDI2NjE0MTc0MDAwIiw0LCI3MjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLCJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFIiwyMDAwMDAwMDAwLDgsMywxMiwiQWdJQ0FnSUNBZ0lDQWdJQ0FnSUNBZ0lDQWdJQ0FnSUNBZ0lDQWdJQ0FnSSIsIkF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd00iLCJyZXBsYWNlLWFsbCIsIkJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVEiXQ",
@@ -66,6 +67,16 @@
       "alg": "xchacha20poly1305-ietf",
       "nonce_b64u": "HyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2",
       "ciphertext_b64u": "zgMGUyHS_O1Ks1j1K9BLz6p1n8QALjZSg038emUrDFkwa1Wm5AXF0wts3AmE19ig"
+    }
+  },
+  "objectKey": {
+    "objectId": "a23e4567-e89b-42d3-a456-426614174000",
+    "wrappingKeyB64u": "7YlKtCHy9mwgSoxBTsBKXSFLWUUgeXgbpTnB2DtSdJI",
+    "envelope": {
+      "v": 2,
+      "alg": "xchacha20poly1305-ietf",
+      "nonce_b64u": "Z2hpamtsbW5vcHFyc3R1dnd4eXp7fH1-",
+      "ciphertext_b64u": "3l3_tlxgDV7gvwyBJnwQ45IvQW-XH-BK6qUlv7nZVx9JuJb4vGYn3xApQYgrLIOD"
     }
   },
   "recoveryKit": {

@@ -13,6 +13,7 @@ const CONTEXT_CONSTRUCTOR = Symbol('atlaset-protocol-context-constructor')
 export type ProtocolContextKind =
   | 'opaque-credential'
   | 'password-root'
+  | 'object-key'
   | 'word-root'
   | 'recovery-proof-key'
   | 'recovery-proof'
@@ -117,6 +118,14 @@ export function createPasswordRootContext(
     OPAQUE_CANDIDATE_PROFILE_ID,
     credentialGeneration,
   ])
+}
+
+export function createObjectKeyContext(
+  account: AccountContext,
+  objectId: string,
+): ProtocolContext<'object-key'> {
+  assertCanonicalUuid(objectId, 'objectId')
+  return createContext('object-key', account, [objectId])
 }
 
 export function createWordRootContext(

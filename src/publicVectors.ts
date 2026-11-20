@@ -4,6 +4,7 @@ import { accountRootFromBytes } from './accountRoot'
 import {
   createContactTransferContext,
   createInheritanceGrantContext,
+  createObjectKeyContext,
   createOpaqueCredentialContext,
   createPasswordRootContext,
   createRecoveryProofContext,
@@ -21,6 +22,7 @@ import { sealProtocolEnvelopeWithNonce } from './protocolEnvelope'
 import { encodeBase64Url, hkdfSha256, utf8 } from './protocolEncoding'
 import {
   CONTACT_TRANSFER_PURPOSE,
+  OBJECT_KEY_WRAP_PURPOSE,
   OPAQUE_CANDIDATE_PROFILE,
   PASSWORD_ROOT_WRAP_PURPOSE,
   WORD_ROOT_WRAP_PURPOSE,
@@ -57,6 +59,20 @@ export async function generateRecoveryV2CandidateVectors() {
     rootBytes,
     passwordContext,
     sequence(24, 31),
+  )
+  const objectId = 'a23e4567-e89b-42d3-a456-426614174000'
+  const objectOek = sequence(32, 101)
+  const objectKeyContext = createObjectKeyContext(account, objectId)
+  const objectWrappingKey = await hkdfSha256(
+    rootBytes,
+    objectKeyContext.bytes(),
+    OBJECT_KEY_WRAP_PURPOSE,
+  )
+  const objectKeyEnvelope = await sealProtocolEnvelopeWithNonce(
+    objectWrappingKey,
+    objectOek,
+    objectKeyContext,
+    sequence(24, 103),
   )
 
   const recoveryEntropy = sequence(16, 11)
@@ -117,15 +133,14 @@ export async function generateRecoveryV2CandidateVectors() {
   const inheritanceContext = createInheritanceGrantContext(account, {
     recipientId: '823e4567-e89b-42d3-a456-426614174000',
     recipientKeyId: '923e4567-e89b-42d3-a456-426614174000',
-    objectId: 'a23e4567-e89b-42d3-a456-426614174000',
+    objectId,
     objectVersion: 4,
     scopeEpoch: 2,
     grantEpoch: 8,
   })
   const recipient = await recipientKeypairFromSeed(sequence(32, 17))
-  const oek = sequence(32, 101)
   const sealedGrant = await sealContextBoundGrantWithSeed(
-    oek,
+    objectOek,
     recipient.publicKeyB64u,
     inheritanceContext,
     sequence(32, 49),
@@ -134,6 +149,7 @@ export async function generateRecoveryV2CandidateVectors() {
   const contexts = {
     opaqueCredentialB64u: encodeBase64Url(opaqueContext.bytes()),
     passwordRootB64u: encodeBase64Url(passwordContext.bytes()),
+    objectKeyB64u: encodeBase64Url(objectKeyContext.bytes()),
     wordRootB64u: encodeBase64Url(wordContext.bytes()),
     recoveryProofKeyB64u: encodeBase64Url(createRecoveryProofKeyContext(account).bytes()),
     recoveryProofB64u: encodeBase64Url(createRecoveryProofContext(account, challenge).bytes()),
@@ -146,6 +162,7 @@ export async function generateRecoveryV2CandidateVectors() {
   passwordWrappingKey.fill(0)
   wordWrappingKey.fill(0)
   transferKey.fill(0)
+  objectWrappingKey.fill(0)
 
   return {
     schema: 'atlaset-recovery-v2-candidate-v1',
@@ -159,7 +176,7 @@ export async function generateRecoveryV2CandidateVectors() {
       recoveryEntropyB64u: encodeBase64Url(recoveryEntropy),
       transferSecretB64u: encodeBase64Url(transferSecret),
       transferPayloadB64u: encodeBase64Url(transferPayload),
-      inheritanceOekB64u: encodeBase64Url(oek),
+      objectOekB64u: encodeBase64Url(objectOek),
       recipientPrivateKeyB64u: recipient.privateKeyB64u,
       recipientPublicKeyB64u: recipient.publicKeyB64u,
     },
@@ -175,6 +192,13 @@ export async function generateRecoveryV2CandidateVectors() {
         await hkdfSha256(exportKeyBytes, passwordContext.bytes(), PASSWORD_ROOT_WRAP_PURPOSE),
       ),
       envelope: passwordEnvelope,
+    },
+    objectKey: {
+      objectId,
+      wrappingKeyB64u: encodeBase64Url(
+        await hkdfSha256(rootBytes, objectKeyContext.bytes(), OBJECT_KEY_WRAP_PURPOSE),
+      ),
+      envelope: objectKeyEnvelope,
     },
     recoveryKit: {
       kitEpoch: 3,

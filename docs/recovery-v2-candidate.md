@@ -46,6 +46,7 @@ of 32 bytes. Each builder enforces a fixed field count/order:
 | --- | --- |
 | `opaque-credential` | profile ID, credential generation |
 | `password-root` | profile ID, credential generation |
+| `object-key` | object UUID |
 | `word-root` | kit epoch |
 | `recovery-proof-key` | none |
 | `recovery-proof` | operation, nonce, expiry, security/relationship epochs, new generation, registration/envelope digests, explicit `replace-all` or `preserve` factor policy, replacement-manifest digest |
@@ -57,6 +58,7 @@ HKDF is SHA-256 with `salt = SHA256(contextBytes)`, 32-byte output and one exact
 UTF-8 purpose label:
 
 - `atlaset/password-root-wrap/v2`
+- `atlaset/object-key-wrap/v2`
 - `atlaset/word-root-wrap/v2`
 - `atlaset/recovery-proof/v2`
 - `atlaset/server-root-wrap/v1`
@@ -77,6 +79,10 @@ before useful plaintext is returned.
 
 - The account root is random and 32 bytes. Ordinary password change rewraps the
   same root under a new OPAQUE export key and credential-generation context.
+- Object encryption keys are exactly 32 bytes and are wrapped under a subkey
+  derived inside the package from the opaque account-root handle. The context
+  binds deployment, owner, root epoch and object UUID; the package never exports
+  the root or a generic derived MEK.
 - Recovery phrases are `@scure/bip39@2.4.0` English 12-word phrases from raw
   128-bit entropy. The wallet-seed/PBKDF2 API is not used.
 - The root-proof Ed25519 seed is derived from the root and

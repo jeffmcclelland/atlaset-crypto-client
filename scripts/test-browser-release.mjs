@@ -59,6 +59,13 @@ try {
     start.handle.dispose()
     const root = await release.api.createAccountRoot()
     const publicKey = await release.api.deriveRecoveryProofPublicKey(root, account)
+    const objectContext = release.api.createObjectKeyContext(
+      account,
+      'a23e4567-e89b-42d3-a456-426614174000',
+    )
+    const objectKey = new Uint8Array(32).fill(7)
+    const objectEnvelope = await release.api.wrapObjectKey(root, objectKey, objectContext)
+    const reopenedObjectKey = await release.api.openObjectKeyEnvelope(root, objectEnvelope, objectContext)
     root.dispose()
     const checks = {
       schema: release.schemaVersion === 1,
@@ -66,6 +73,7 @@ try {
       profile: release.opaqueProfileId === 'atlaset-opaque-v2-serenity-1.1.0-ristretto255-sha512-argon2id-m65536-t3-p4',
       opaque: typeof start.registrationRequest === 'string',
       stableRoot: typeof publicKey === 'string',
+      objectKey: JSON.stringify([...objectKey]) === JSON.stringify([...reopenedObjectKey]),
     }
     return { ok: Object.values(checks).every(Boolean), reason: JSON.stringify(checks) }
   })
@@ -92,6 +100,7 @@ try {
     browser: 'chromium',
     checks: [
       'SRI-valid self-contained artifact performs OPAQUE and stable-root operations',
+      'root-bound object-key envelope round-trips in the public artifact',
       'tampered artifact installs no release global',
       'missing artifact installs no release global',
       'artifact performs no secondary network request',

@@ -1,5 +1,5 @@
 declare const CONTEXT_CONSTRUCTOR: unique symbol;
-export type ProtocolContextKind = 'opaque-credential' | 'password-root' | 'word-root' | 'recovery-proof-key' | 'recovery-proof' | 'contact-root' | 'contact-transfer' | 'inheritance-grant';
+export type ProtocolContextKind = 'opaque-credential' | 'password-root' | 'object-key' | 'word-root' | 'recovery-proof-key' | 'recovery-proof' | 'contact-root' | 'contact-transfer' | 'inheritance-grant';
 export interface AccountContext {
     deploymentId: string;
     ownerId: string;
@@ -18,6 +18,7 @@ export declare function assertDigest(value: string, label: string): void;
 export declare function validateAccountContext(account: AccountContext): void;
 export declare function createOpaqueCredentialContext(account: AccountContext, credentialGeneration: number): ProtocolContext<'opaque-credential'>;
 export declare function createPasswordRootContext(account: AccountContext, credentialGeneration: number): ProtocolContext<'password-root'>;
+export declare function createObjectKeyContext(account: AccountContext, objectId: string): ProtocolContext<'object-key'>;
 export declare function createWordRootContext(account: AccountContext, kitEpoch: number): ProtocolContext<'word-root'>;
 export declare function createRecoveryProofKeyContext(account: AccountContext): ProtocolContext<'recovery-proof-key'>;
 export interface RecoveryProofChallenge {

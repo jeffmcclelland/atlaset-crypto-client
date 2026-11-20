@@ -3,6 +3,7 @@ import vectorsJson from '../vectors/recovery-v2-candidate-v1.json'
 import {
   createContactTransferContext,
   createInheritanceGrantContext,
+  createObjectKeyContext,
   createPasswordRootContext,
   createWordRootContext,
   deriveRecoveryProofPublicKey,
@@ -11,6 +12,7 @@ import {
   importRecipientPrivateKey,
   openContactTransfer,
   openInheritanceGrant,
+  openObjectKeyEnvelope,
   openPasswordEnvelope,
   openRecoveryKit,
   parseTransferCode,
@@ -47,6 +49,13 @@ describe('public M1 candidate vectors', () => {
     await expect(deriveRecoveryProofPublicKey(wordRoot, vectors.account)).resolves.toBe(
       vectors.recoveryProof.publicKeyB64u,
     )
+    await expect(
+      openObjectKeyEnvelope(
+        passwordRoot,
+        vectors.objectKey.envelope as ProtocolEnvelopeV2,
+        createObjectKeyContext(vectors.account, vectors.objectKey.objectId),
+      ),
+    ).resolves.toEqual(decodeBase64Url(vectors.inputs.objectOekB64u))
     exportKey.dispose()
     passwordRoot.dispose()
     wordRoot.dispose()
@@ -96,7 +105,7 @@ describe('public M1 candidate vectors', () => {
       recipientPrivateKey,
       inheritanceContext,
     )
-    expect(oek).toEqual(decodeBase64Url(vectors.inputs.inheritanceOekB64u))
+    expect(oek).toEqual(decodeBase64Url(vectors.inputs.objectOekB64u))
     transferSecret.dispose()
     recipientPrivateKey.dispose()
   })

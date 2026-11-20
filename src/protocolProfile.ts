@@ -32,6 +32,7 @@ export const OPAQUE_CANDIDATE_PROFILE = Object.freeze({
 } as const)
 
 export const PASSWORD_ROOT_WRAP_PURPOSE = 'atlaset/password-root-wrap/v2' as const
+export const OBJECT_KEY_WRAP_PURPOSE = 'atlaset/object-key-wrap/v2' as const
 export const WORD_ROOT_WRAP_PURPOSE = 'atlaset/word-root-wrap/v2' as const
 export const RECOVERY_PROOF_PURPOSE = 'atlaset/recovery-proof/v2' as const
 export const SERVER_ROOT_WRAP_PURPOSE = 'atlaset/server-root-wrap/v1' as const

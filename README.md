@@ -13,6 +13,8 @@ The package root now exposes the v2 contract:
 - fixed-order canonical account/purpose/generation contexts;
 - HKDF-SHA-256 subkeys and XChaCha20-Poly1305-IETF envelopes;
 - stable account-root creation, password wrapping and ordinary-password rewrap;
+- root-bound, object-UUID-bound 32-byte object-key wrapping without exporting a
+  raw root or generic derived master key;
 - BIP39 English 12-word recovery kits using raw 128-bit entropy;
 - Ed25519 root-possession proofs bound to the complete security mutation and its
   explicit factor-preservation or replacement policy;
@@ -55,7 +57,8 @@ npm audit
 
 `vectors:generate` must leave the committed vector byte-identical. The browser
 check regenerates the same vectors in Chromium and performs a real Serenity
-registration/login/export-key/root-open flow.
+registration/login/export-key/root-open flow plus the root-bound object-key
+envelope.
 
 Package publication, an SRI/self-contained browser artifact, app integration and
 production operation are separate milestones. Independent cryptographic review

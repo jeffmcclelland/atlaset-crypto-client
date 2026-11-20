@@ -10,6 +10,7 @@ import {
   createInheritanceGrant,
   createInheritanceGrantContext,
   createOpaqueCredentialContext,
+  createObjectKeyContext,
   createPasswordEnvelope,
   createPasswordRootContext,
   createRecoveryKit,
@@ -26,6 +27,7 @@ import {
   openContactPacket,
   openContactTransfer,
   openInheritanceGrant,
+  openObjectKeyEnvelope,
   openPasswordEnvelope,
   openProtocolEnvelope,
   openRecoveryKit,
@@ -35,6 +37,7 @@ import {
   startOpaqueLogin,
   startOpaqueRegistration,
   verifyRecoveryProof,
+  wrapObjectKey,
   type AccountContext,
   type RecoveryProofChallenge,
 } from '../src/index'
@@ -141,6 +144,29 @@ describe('M1 candidate profile and canonical contexts', () => {
 })
 
 describe('XChaCha protocol envelope and stable account root', () => {
+  it('wraps a 32-byte object key under the opaque root and exact object context', async () => {
+    const root = accountRootFromBytes(sequence(32, 64))
+    const oek = sequence(32, 101)
+    const context = createObjectKeyContext(account, objectId)
+    const envelope = await wrapObjectKey(root, oek, context)
+
+    expect(new TextDecoder().decode(context.bytes())).toBe(
+      `["atlaset",2,"atlaset-test","object-key","${account.ownerId}",4,"${objectId}"]`,
+    )
+    await expect(openObjectKeyEnvelope(root, envelope, context)).resolves.toEqual(oek)
+    await expect(
+      openObjectKeyEnvelope(
+        root,
+        envelope,
+        createObjectKeyContext(account, 'b23e4567-e89b-42d3-a456-426614174000'),
+      ),
+    ).rejects.toThrow('authentication failed')
+    await expect(wrapObjectKey(root, new Uint8Array(31), context)).rejects.toThrow(
+      'Object encryption key must be 32 bytes',
+    )
+    root.dispose()
+  })
+
   it('matches a deterministic XChaCha vector and rejects wrong-purpose or malformed envelopes', async () => {
     const key = sequence(32, 9)
     const nonce = sequence(24, 31)

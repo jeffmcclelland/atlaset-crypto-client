@@ -8,6 +8,7 @@ export {
   ProtocolContext,
   createOpaqueCredentialContext,
   createPasswordRootContext,
+  createObjectKeyContext,
   createWordRootContext,
   createRecoveryProofKeyContext,
   createRecoveryProofContext,
@@ -58,6 +59,8 @@ export {
   openPasswordEnvelope,
   rewrapAccountRoot,
 } from './accountRoot'
+
+export { wrapObjectKey, openObjectKeyEnvelope } from './objectKeys'
 
 export { createRecoveryKit, openRecoveryKit, type RecoveryKit } from './recoveryKit'
 

@@ -5,6 +5,7 @@ import {
   createContactTransferContext,
   createInheritanceGrantContext,
   createOpaqueCredentialContext,
+  createObjectKeyContext,
   createPasswordEnvelope,
   createPasswordRootContext,
   createRecoveryProof,
@@ -15,6 +16,7 @@ import {
   importRecipientPrivateKey,
   openContactTransfer,
   openInheritanceGrant,
+  openObjectKeyEnvelope,
   openPasswordEnvelope,
   openRecoveryKit,
   opaqueProtocolIdentifiers,
@@ -71,6 +73,15 @@ async function run() {
     'word envelope root proof key',
     (await deriveRecoveryProofPublicKey(wordRoot, vectors.account)) ===
       vectors.recoveryProof.publicKeyB64u,
+  )
+  const objectOek = await openObjectKeyEnvelope(
+    passwordRoot,
+    vectors.objectKey.envelope as ProtocolEnvelopeV2,
+    createObjectKeyContext(vectors.account, vectors.objectKey.objectId),
+  )
+  check(
+    'root-bound object-key envelope',
+    JSON.stringify([...objectOek]) === JSON.stringify([...decodeBase64Url(vectors.inputs.objectOekB64u)]),
   )
   check(
     'recovery proof verification',
@@ -145,7 +156,7 @@ async function run() {
   )
   check(
     'recipient sealed-box vector',
-    JSON.stringify([...oek]) === JSON.stringify([...decodeBase64Url(vectors.inputs.inheritanceOekB64u)]),
+    JSON.stringify([...oek]) === JSON.stringify([...decodeBase64Url(vectors.inputs.objectOekB64u)]),
   )
 
   await opaque.ready

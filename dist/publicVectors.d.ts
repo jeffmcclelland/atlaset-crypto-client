@@ -34,13 +34,14 @@ export declare function generateRecoveryV2CandidateVectors(): Promise<{
         readonly recoveryEntropyB64u: string;
         readonly transferSecretB64u: string;
         readonly transferPayloadB64u: string;
-        readonly inheritanceOekB64u: string;
+        readonly objectOekB64u: string;
         readonly recipientPrivateKeyB64u: string;
         readonly recipientPublicKeyB64u: string;
     };
     readonly contexts: {
         opaqueCredentialB64u: string;
         passwordRootB64u: string;
+        objectKeyB64u: string;
         wordRootB64u: string;
         recoveryProofKeyB64u: string;
         recoveryProofB64u: string;
@@ -54,6 +55,11 @@ export declare function generateRecoveryV2CandidateVectors(): Promise<{
     };
     readonly passwordRoot: {
         readonly credentialGeneration: 7;
+        readonly wrappingKeyB64u: string;
+        readonly envelope: import("./protocolEnvelope").ProtocolEnvelopeV2;
+    };
+    readonly objectKey: {
+        readonly objectId: "a23e4567-e89b-42d3-a456-426614174000";
         readonly wrappingKeyB64u: string;
         readonly envelope: import("./protocolEnvelope").ProtocolEnvelopeV2;
     };
