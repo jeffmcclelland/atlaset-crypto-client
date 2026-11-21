@@ -47,6 +47,7 @@ of 32 bytes. Each builder enforces a fixed field count/order:
 | `opaque-credential` | profile ID, credential generation |
 | `password-root` | profile ID, credential generation |
 | `object-key` | object UUID |
+| `contact-recipient-key` | recovered owner, relationship, helper, helper-key ID/public key, relationship epoch and fixed `recovery` role; the context owner/root epoch are the helper account |
 | `word-root` | kit epoch |
 | `recovery-proof-key` | none |
 | `recovery-proof` | operation, nonce, expiry, security/relationship epochs, new generation, registration/envelope digests, explicit `replace-all` or `preserve` factor policy, replacement-manifest digest |
@@ -59,6 +60,7 @@ UTF-8 purpose label:
 
 - `atlaset/password-root-wrap/v2`
 - `atlaset/object-key-wrap/v2`
+- `atlaset/contact-recipient-key-wrap/v2`
 - `atlaset/word-root-wrap/v2`
 - `atlaset/recovery-proof/v2`
 - `atlaset/server-root-wrap/v1`
@@ -97,6 +99,12 @@ before useful plaintext is returned.
   aliases; it re-encodes to enforce canonical padding and verifies the checksum.
 - Contact packets keep the 32-byte service complement separate from the
   helper-sealed protected root envelope. Neither part alone opens the root.
+- A recovery contact recipient private key can be persisted only through the
+  package-owned opaque-handle wrap/open operations. Its subkey is derived from
+  the helper AccountRoot and the exact contact-recipient-key context. Wrap and
+  open both verify that the private key derives the pinned X25519 public key;
+  the application receives an envelope or restored opaque handle, never raw
+  private-key bytes.
 - Sealed grants use libsodium X25519 sealed boxes and embed the exact canonical
   context inside the sealed plaintext. Sealed boxes do not authenticate the
   sender; the production owner-signed manifest remains required at integration.
@@ -117,7 +125,8 @@ returns a session key or raw export/root bytes through the public result.
 Required negatives include profile/downgrade, wrong purpose/generation,
 noncanonical/malformed encoding, BIP39 checksum, transfer checksum/padding,
 recovery mutation substitution, recipient substitution and grant-context
-substitution.
+substitution, plus helper-root/owner/helper/relationship/key/epoch substitution
+and recipient-key-envelope tampering.
 
 ## Explicit limits and next gates
 

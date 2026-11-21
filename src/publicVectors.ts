@@ -3,6 +3,7 @@ import { wordlist } from '@scure/bip39/wordlists/english.js'
 import { accountRootFromBytes } from './accountRoot'
 import {
   createContactTransferContext,
+  createContactRecipientKeyContext,
   createInheritanceGrantContext,
   createObjectKeyContext,
   createOpaqueCredentialContext,
@@ -19,9 +20,10 @@ import {
 } from './inheritanceGrants'
 import { opaqueProtocolIdentifiers } from './opaqueClient'
 import { sealProtocolEnvelopeWithNonce } from './protocolEnvelope'
-import { encodeBase64Url, hkdfSha256, utf8 } from './protocolEncoding'
+import { decodeBase64Url, encodeBase64Url, hkdfSha256, utf8 } from './protocolEncoding'
 import {
   CONTACT_TRANSFER_PURPOSE,
+  CONTACT_RECIPIENT_KEY_WRAP_PURPOSE,
   OBJECT_KEY_WRAP_PURPOSE,
   OPAQUE_CANDIDATE_PROFILE,
   PASSWORD_ROOT_WRAP_PURPOSE,
@@ -139,6 +141,33 @@ export async function generateRecoveryV2CandidateVectors() {
     grantEpoch: 8,
   })
   const recipient = await recipientKeypairFromSeed(sequence(32, 17))
+  const helperAccount: AccountContext = {
+    deploymentId: account.deploymentId,
+    ownerId: '423e4567-e89b-42d3-a456-426614174000',
+    rootEpoch: 6,
+  }
+  const helperRootBytes = sequence(32, 181)
+  const contactRecipientKeyContext = createContactRecipientKeyContext(helperAccount, {
+    relationshipId: '323e4567-e89b-42d3-a456-426614174000',
+    ownerId: account.ownerId,
+    helperId: helperAccount.ownerId,
+    helperKeyId: '523e4567-e89b-42d3-a456-426614174000',
+    helperPublicKeyB64u: recipient.publicKeyB64u,
+    relationshipEpoch: 2,
+  })
+  const contactRecipientWrappingKey = await hkdfSha256(
+    helperRootBytes,
+    contactRecipientKeyContext.bytes(),
+    CONTACT_RECIPIENT_KEY_WRAP_PURPOSE,
+  )
+  const recipientPrivateKeyBytes = decodeBase64Url(recipient.privateKeyB64u, 32)
+  const contactRecipientKeyEnvelope = await sealProtocolEnvelopeWithNonce(
+    contactRecipientWrappingKey,
+    recipientPrivateKeyBytes,
+    contactRecipientKeyContext,
+    sequence(24, 127),
+  )
+  const contactRecipientWrappingKeyB64u = encodeBase64Url(contactRecipientWrappingKey)
   const sealedGrant = await sealContextBoundGrantWithSeed(
     objectOek,
     recipient.publicKeyB64u,
@@ -154,6 +183,7 @@ export async function generateRecoveryV2CandidateVectors() {
     recoveryProofKeyB64u: encodeBase64Url(createRecoveryProofKeyContext(account).bytes()),
     recoveryProofB64u: encodeBase64Url(createRecoveryProofContext(account, challenge).bytes()),
     contactTransferB64u: encodeBase64Url(transferContext.bytes()),
+    contactRecipientKeyB64u: encodeBase64Url(contactRecipientKeyContext.bytes()),
     inheritanceGrantB64u: encodeBase64Url(inheritanceContext.bytes()),
   }
 
@@ -163,6 +193,8 @@ export async function generateRecoveryV2CandidateVectors() {
   wordWrappingKey.fill(0)
   transferKey.fill(0)
   objectWrappingKey.fill(0)
+  contactRecipientWrappingKey.fill(0)
+  recipientPrivateKeyBytes.fill(0)
 
   return {
     schema: 'atlaset-recovery-v2-candidate-v1',
@@ -177,6 +209,7 @@ export async function generateRecoveryV2CandidateVectors() {
       transferSecretB64u: encodeBase64Url(transferSecret),
       transferPayloadB64u: encodeBase64Url(transferPayload),
       objectOekB64u: encodeBase64Url(objectOek),
+      helperRootB64u: encodeBase64Url(helperRootBytes),
       recipientPrivateKeyB64u: recipient.privateKeyB64u,
       recipientPublicKeyB64u: recipient.publicKeyB64u,
     },
@@ -210,6 +243,17 @@ export async function generateRecoveryV2CandidateVectors() {
     },
     recoveryProof: { challenge, publicKeyB64u: proofPublicKeyB64u, proof },
     contactTransfer: { code: transferCode.code, envelope: transferEnvelope },
+    contactRecipientKey: {
+      helperAccount,
+      relationshipId: '323e4567-e89b-42d3-a456-426614174000',
+      ownerId: account.ownerId,
+      helperId: helperAccount.ownerId,
+      helperKeyId: '523e4567-e89b-42d3-a456-426614174000',
+      helperPublicKeyB64u: recipient.publicKeyB64u,
+      relationshipEpoch: 2,
+      wrappingKeyB64u: contactRecipientWrappingKeyB64u,
+      envelope: contactRecipientKeyEnvelope,
+    },
     inheritanceGrant: { context: inheritanceContext.kind, sealed: sealedGrant },
     requiredNegativeCases: [
       'unknown-profile',
@@ -221,6 +265,7 @@ export async function generateRecoveryV2CandidateVectors() {
       'invalid-transfer-checksum-or-padding',
       'recovery-mutation-substitution',
       'recipient-or-grant-context-substitution',
+      'contact-recipient-owner-helper-key-epoch-or-purpose-substitution',
     ],
   } as const
 }

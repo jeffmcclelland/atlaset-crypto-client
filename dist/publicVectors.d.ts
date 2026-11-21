@@ -35,6 +35,7 @@ export declare function generateRecoveryV2CandidateVectors(): Promise<{
         readonly transferSecretB64u: string;
         readonly transferPayloadB64u: string;
         readonly objectOekB64u: string;
+        readonly helperRootB64u: string;
         readonly recipientPrivateKeyB64u: string;
         readonly recipientPublicKeyB64u: string;
     };
@@ -46,6 +47,7 @@ export declare function generateRecoveryV2CandidateVectors(): Promise<{
         recoveryProofKeyB64u: string;
         recoveryProofB64u: string;
         contactTransferB64u: string;
+        contactRecipientKeyB64u: string;
         inheritanceGrantB64u: string;
     };
     readonly opaque: {
@@ -78,10 +80,21 @@ export declare function generateRecoveryV2CandidateVectors(): Promise<{
         readonly code: string;
         readonly envelope: import("./protocolEnvelope").ProtocolEnvelopeV2;
     };
+    readonly contactRecipientKey: {
+        readonly helperAccount: AccountContext;
+        readonly relationshipId: "323e4567-e89b-42d3-a456-426614174000";
+        readonly ownerId: string;
+        readonly helperId: string;
+        readonly helperKeyId: "523e4567-e89b-42d3-a456-426614174000";
+        readonly helperPublicKeyB64u: string;
+        readonly relationshipEpoch: 2;
+        readonly wrappingKeyB64u: string;
+        readonly envelope: import("./protocolEnvelope").ProtocolEnvelopeV2;
+    };
     readonly inheritanceGrant: {
         readonly context: "inheritance-grant";
         readonly sealed: import("./inheritanceGrants").SealedGrantV2;
     };
-    readonly requiredNegativeCases: readonly ["unknown-profile", "credential-generation-downgrade", "wrong-purpose-context", "noncanonical-base64url", "malformed-or-extra-envelope-fields", "invalid-bip39-checksum", "invalid-transfer-checksum-or-padding", "recovery-mutation-substitution", "recipient-or-grant-context-substitution"];
+    readonly requiredNegativeCases: readonly ["unknown-profile", "credential-generation-downgrade", "wrong-purpose-context", "noncanonical-base64url", "malformed-or-extra-envelope-fields", "invalid-bip39-checksum", "invalid-transfer-checksum-or-padding", "recovery-mutation-substitution", "recipient-or-grant-context-substitution", "contact-recipient-owner-helper-key-epoch-or-purpose-substitution"];
 }>;
 //# sourceMappingURL=publicVectors.d.ts.map

@@ -31,6 +31,7 @@ export declare const OPAQUE_CANDIDATE_PROFILE: Readonly<{
 }>;
 export declare const PASSWORD_ROOT_WRAP_PURPOSE: "atlaset/password-root-wrap/v2";
 export declare const OBJECT_KEY_WRAP_PURPOSE: "atlaset/object-key-wrap/v2";
+export declare const CONTACT_RECIPIENT_KEY_WRAP_PURPOSE: "atlaset/contact-recipient-key-wrap/v2";
 export declare const WORD_ROOT_WRAP_PURPOSE: "atlaset/word-root-wrap/v2";
 export declare const RECOVERY_PROOF_PURPOSE: "atlaset/recovery-proof/v2";
 export declare const SERVER_ROOT_WRAP_PURPOSE: "atlaset/server-root-wrap/v1";

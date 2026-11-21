@@ -3,6 +3,7 @@ import vectorsJson from '../../vectors/recovery-v2-candidate-v1.json'
 import {
   createAccountRoot,
   createContactTransferContext,
+  createContactRecipientKeyContext,
   createInheritanceGrantContext,
   createOpaqueCredentialContext,
   createObjectKeyContext,
@@ -15,6 +16,7 @@ import {
   importOpaqueExportKey,
   importRecipientPrivateKey,
   openContactTransfer,
+  openContactRecipientPrivateKeyEnvelope,
   openInheritanceGrant,
   openObjectKeyEnvelope,
   openPasswordEnvelope,
@@ -29,6 +31,7 @@ import {
   type SealedGrantV2,
 } from '../../src/index'
 import { decodeBase64Url } from '../../src/protocolEncoding'
+import { accountRootFromBytes } from '../../src/accountRoot'
 
 type CandidateVectors = Awaited<ReturnType<typeof generateRecoveryV2CandidateVectors>>
 const vectors = vectorsJson as unknown as CandidateVectors
@@ -159,6 +162,39 @@ async function run() {
     JSON.stringify([...oek]) === JSON.stringify([...decodeBase64Url(vectors.inputs.objectOekB64u)]),
   )
 
+  const helperRoot = accountRootFromBytes(decodeBase64Url(vectors.inputs.helperRootB64u))
+  const contactRecipient = vectors.contactRecipientKey
+  const restoredRecipientKey = await openContactRecipientPrivateKeyEnvelope(
+    helperRoot,
+    contactRecipient.envelope as ProtocolEnvelopeV2,
+    createContactRecipientKeyContext(contactRecipient.helperAccount, {
+      relationshipId: contactRecipient.relationshipId,
+      ownerId: contactRecipient.ownerId,
+      helperId: contactRecipient.helperId,
+      helperKeyId: contactRecipient.helperKeyId,
+      helperPublicKeyB64u: contactRecipient.helperPublicKeyB64u,
+      relationshipEpoch: contactRecipient.relationshipEpoch,
+    }),
+  )
+  const reopenedRecipientOek = await openInheritanceGrant(
+    vectors.inheritanceGrant.sealed as SealedGrantV2,
+    contactRecipient.helperPublicKeyB64u,
+    restoredRecipientKey,
+    createInheritanceGrantContext(vectors.account, {
+      recipientId: '823e4567-e89b-42d3-a456-426614174000',
+      recipientKeyId: '923e4567-e89b-42d3-a456-426614174000',
+      objectId: 'a23e4567-e89b-42d3-a456-426614174000',
+      objectVersion: 4,
+      scopeEpoch: 2,
+      grantEpoch: 8,
+    }),
+  )
+  check(
+    'helper-root-bound recipient private-key envelope',
+    Object.keys(restoredRecipientKey).length === 0 &&
+      JSON.stringify([...reopenedRecipientOek]) === JSON.stringify([...decodeBase64Url(vectors.inputs.objectOekB64u)]),
+  )
+
   await opaque.ready
   const password = '  Browser OPAQUE 🔐 vector  '
   const opaqueContext = createOpaqueCredentialContext(vectors.account, 13)
@@ -212,6 +248,8 @@ async function run() {
   wordRoot.dispose()
   transferSecret.dispose()
   recipientPrivateKey.dispose()
+  restoredRecipientKey.dispose()
+  helperRoot.dispose()
   registration.exportKey.dispose()
   login.exportKey.dispose()
   liveRoot.dispose()

@@ -5,6 +5,7 @@ import {
   OPAQUE_CANDIDATE_PROFILE_ID,
   createAccountRoot,
   createContactPacket,
+  createContactRecipientKeyContext,
   createContactRootContext,
   createContactTransferContext,
   createInheritanceGrant,
@@ -25,6 +26,7 @@ import {
   importOpaqueExportKey,
   openContactContribution,
   openContactPacket,
+  openContactRecipientPrivateKeyEnvelope,
   openContactTransfer,
   openInheritanceGrant,
   openObjectKeyEnvelope,
@@ -38,6 +40,7 @@ import {
   startOpaqueRegistration,
   verifyRecoveryProof,
   wrapObjectKey,
+  wrapContactRecipientPrivateKey,
   type AccountContext,
   type RecoveryProofChallenge,
 } from '../src/index'
@@ -60,6 +63,11 @@ const otherAccount: AccountContext = {
 const relationshipId = '323e4567-e89b-42d3-a456-426614174000'
 const helperId = '423e4567-e89b-42d3-a456-426614174000'
 const helperKeyId = '523e4567-e89b-42d3-a456-426614174000'
+const helperAccount: AccountContext = {
+  deploymentId: account.deploymentId,
+  ownerId: helperId,
+  rootEpoch: 6,
+}
 const requestId = '623e4567-e89b-42d3-a456-426614174000'
 const operationId = '723e4567-e89b-42d3-a456-426614174000'
 const recipientId = '823e4567-e89b-42d3-a456-426614174000'
@@ -321,9 +329,8 @@ describe('recovery kit and root-possession proof', () => {
     await expect(
       openRecoveryKit(kit.phrase, kit.envelope, createWordRootContext(account, 4)),
     ).rejects.toThrow('could not be opened')
-    const words = kit.phrase.split(' ')
-    words[11] = words[11] === 'zoo' ? 'abandon' : 'zoo'
-    await expect(openRecoveryKit(words.join(' '), kit.envelope, context)).rejects.toThrow(
+    const invalidChecksumPhrase = new Array(12).fill('abandon').join(' ')
+    await expect(openRecoveryKit(invalidChecksumPhrase, kit.envelope, context)).rejects.toThrow(
       'Recovery phrase is invalid',
     )
     root.dispose()
@@ -390,6 +397,111 @@ describe('transfer code, contact packet and inheritance grant', () => {
     requestEpoch: 1,
     requestingDeviceKeyDigestB64u: digest(8),
     expiresAt: 2_000_000_000,
+  })
+
+  it('persists a recipient private key only as an opaque helper-root-bound envelope', async () => {
+    const helperRootBytes = sequence(32, 201)
+    const helperRoot = accountRootFromBytes(helperRootBytes)
+    const recipient = await generateRecipientKeypair()
+    const context = createContactRecipientKeyContext(helperAccount, {
+      relationshipId,
+      ownerId: account.ownerId,
+      helperId,
+      helperKeyId,
+      helperPublicKeyB64u: recipient.publicKeyB64u,
+      relationshipEpoch: 2,
+    })
+    const envelope = await wrapContactRecipientPrivateKey(
+      helperRoot,
+      recipient.privateKey,
+      context,
+    )
+    recipient.privateKey.dispose()
+    helperRoot.dispose()
+
+    const coldRoot = accountRootFromBytes(helperRootBytes)
+    const restored = await openContactRecipientPrivateKeyEnvelope(coldRoot, envelope, context)
+    const ownerRoot = accountRootFromBytes(sequence(32, 171))
+    const packet = await createContactPacket(ownerRoot, recipient.publicKeyB64u, contactRootContext)
+    await expect(openContactContribution(
+      packet.sealed_packet,
+      recipient.publicKeyB64u,
+      restored,
+      contactRootContext,
+    )).resolves.toMatchObject({ v: 2, alg: 'xchacha20poly1305-ietf' })
+    expect(Object.keys(restored)).toEqual([])
+    expect(JSON.stringify(restored)).toBe('{}')
+
+    const wrongRoot = accountRootFromBytes(sequence(32, 202))
+    await expect(openContactRecipientPrivateKeyEnvelope(wrongRoot, envelope, context))
+      .rejects.toThrow('authentication failed')
+    const wrongOwnerContext = createContactRecipientKeyContext(helperAccount, {
+      relationshipId,
+      ownerId: otherAccount.ownerId,
+      helperId,
+      helperKeyId,
+      helperPublicKeyB64u: recipient.publicKeyB64u,
+      relationshipEpoch: 2,
+    })
+    await expect(openContactRecipientPrivateKeyEnvelope(coldRoot, envelope, wrongOwnerContext))
+      .rejects.toThrow('authentication failed')
+    const wrongEpochContext = createContactRecipientKeyContext(helperAccount, {
+      relationshipId,
+      ownerId: account.ownerId,
+      helperId,
+      helperKeyId,
+      helperPublicKeyB64u: recipient.publicKeyB64u,
+      relationshipEpoch: 3,
+    })
+    await expect(openContactRecipientPrivateKeyEnvelope(coldRoot, envelope, wrongEpochContext))
+      .rejects.toThrow('authentication failed')
+    const wrongKeyContext = createContactRecipientKeyContext(helperAccount, {
+      relationshipId,
+      ownerId: account.ownerId,
+      helperId,
+      helperKeyId: 'a23e4567-e89b-42d3-a456-426614174000',
+      helperPublicKeyB64u: recipient.publicKeyB64u,
+      relationshipEpoch: 2,
+    })
+    await expect(openContactRecipientPrivateKeyEnvelope(coldRoot, envelope, wrongKeyContext))
+      .rejects.toThrow('authentication failed')
+    const otherRecipient = await generateRecipientKeypair()
+    const wrongPublicKeyContext = createContactRecipientKeyContext(helperAccount, {
+      relationshipId,
+      ownerId: account.ownerId,
+      helperId,
+      helperKeyId,
+      helperPublicKeyB64u: otherRecipient.publicKeyB64u,
+      relationshipEpoch: 2,
+    })
+    await expect(openContactRecipientPrivateKeyEnvelope(coldRoot, envelope, wrongPublicKeyContext))
+      .rejects.toThrow('authentication failed')
+    await expect(wrapContactRecipientPrivateKey(coldRoot, otherRecipient.privateKey, context))
+      .rejects.toThrow('does not match the pinned public key')
+    await expect(openContactRecipientPrivateKeyEnvelope(
+      coldRoot,
+      envelope,
+      createObjectKeyContext(helperAccount, objectId) as never,
+    )).rejects.toThrow('requires a contact-recipient-key context')
+    await expect(openContactRecipientPrivateKeyEnvelope(coldRoot, {
+      ...envelope,
+      ciphertext_b64u: `${envelope.ciphertext_b64u.slice(0, -1)}${envelope.ciphertext_b64u.endsWith('A') ? 'B' : 'A'}`,
+    }, context)).rejects.toThrow('authentication failed')
+
+    expect(() => createContactRecipientKeyContext(helperAccount, {
+      relationshipId,
+      ownerId: account.ownerId,
+      helperId: account.ownerId,
+      helperKeyId,
+      helperPublicKeyB64u: recipient.publicKeyB64u,
+      relationshipEpoch: 2,
+    })).toThrow('helperId must match the helper AccountRoot owner')
+
+    restored.dispose()
+    coldRoot.dispose()
+    wrongRoot.dispose()
+    ownerRoot.dispose()
+    otherRecipient.privateKey.dispose()
   })
 
   it('encodes 128 random bits as five groups with checksum and canonical padding enforcement', async () => {

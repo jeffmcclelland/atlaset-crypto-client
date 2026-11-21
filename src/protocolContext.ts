@@ -14,6 +14,7 @@ export type ProtocolContextKind =
   | 'opaque-credential'
   | 'password-root'
   | 'object-key'
+  | 'contact-recipient-key'
   | 'word-root'
   | 'recovery-proof-key'
   | 'recovery-proof'
@@ -126,6 +127,56 @@ export function createObjectKeyContext(
 ): ProtocolContext<'object-key'> {
   assertCanonicalUuid(objectId, 'objectId')
   return createContext('object-key', account, [objectId])
+}
+
+export interface ContactRecipientKeyContextInput {
+  relationshipId: string
+  ownerId: string
+  helperId: string
+  helperKeyId: string
+  helperPublicKeyB64u: string
+  relationshipEpoch: number
+}
+
+const contactRecipientPublicKeys = new WeakMap<
+  ProtocolContext<'contact-recipient-key'>,
+  string
+>()
+
+export function createContactRecipientKeyContext(
+  helperAccount: AccountContext,
+  input: ContactRecipientKeyContextInput,
+): ProtocolContext<'contact-recipient-key'> {
+  assertCanonicalUuid(input.relationshipId, 'relationshipId')
+  assertCanonicalUuid(input.ownerId, 'ownerId')
+  assertCanonicalUuid(input.helperId, 'helperId')
+  assertCanonicalUuid(input.helperKeyId, 'helperKeyId')
+  decodeBase64Url(input.helperPublicKeyB64u, 32)
+  assertSafeEpoch(input.relationshipEpoch, 'relationshipEpoch')
+  if (helperAccount.ownerId !== input.helperId) {
+    throw new Error('helperId must match the helper AccountRoot owner')
+  }
+  const context = createContext('contact-recipient-key', helperAccount, [
+    input.ownerId,
+    input.relationshipId,
+    input.helperId,
+    input.helperKeyId,
+    input.helperPublicKeyB64u,
+    input.relationshipEpoch,
+    'recovery',
+  ])
+  contactRecipientPublicKeys.set(context, input.helperPublicKeyB64u)
+  return context
+}
+
+export function contactRecipientPublicKey(
+  context: ProtocolContext<'contact-recipient-key'>,
+): string {
+  const publicKey = contactRecipientPublicKeys.get(context)
+  if (!publicKey) {
+    throw new Error('Contact recipient-key context must come from its fixed-schema builder')
+  }
+  return publicKey
 }
 
 export function createWordRootContext(

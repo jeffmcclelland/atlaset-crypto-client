@@ -19,7 +19,9 @@ The package root now exposes the v2 contract:
 - Ed25519 root-possession proofs bound to the complete security mutation and its
   explicit factor-preservation or replacement policy;
 - 128-bit Crockford transfer codes with a domain-separated 20-bit checksum;
-- complementary recovery-contact packets and context-bound X25519 sealed grants.
+- complementary recovery-contact packets and context-bound X25519 sealed grants;
+- helper-AccountRoot-bound recipient private-key envelopes that restore only an
+  opaque key handle and reject relationship/key/epoch/purpose substitution.
 
 Secret handles serialize as empty objects and expose only `dispose` and
 `isDisposed`. They reduce accidental leakage; they are not an enclave or a
@@ -57,8 +59,8 @@ npm audit
 
 `vectors:generate` must leave the committed vector byte-identical. The browser
 check regenerates the same vectors in Chromium and performs a real Serenity
-registration/login/export-key/root-open flow plus the root-bound object-key
-envelope.
+registration/login/export-key/root-open flow plus root-bound object-key and
+helper recipient-private-key envelopes.
 
 Package publication, an SRI/self-contained browser artifact, app integration and
 production operation are separate milestones. Independent cryptographic review

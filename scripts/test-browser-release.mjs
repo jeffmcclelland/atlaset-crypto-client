@@ -66,6 +66,51 @@ try {
     const objectKey = new Uint8Array(32).fill(7)
     const objectEnvelope = await release.api.wrapObjectKey(root, objectKey, objectContext)
     const reopenedObjectKey = await release.api.openObjectKeyEnvelope(root, objectEnvelope, objectContext)
+    const helperAccount = {
+      deploymentId: account.deploymentId,
+      ownerId: '423e4567-e89b-42d3-a456-426614174000',
+      rootEpoch: 6,
+    }
+    const relationship = {
+      relationshipId: '323e4567-e89b-42d3-a456-426614174000',
+      ownerId: account.ownerId,
+      helperId: helperAccount.ownerId,
+      helperKeyId: '523e4567-e89b-42d3-a456-426614174000',
+      relationshipEpoch: 2,
+    }
+    const helperRoot = await release.api.createAccountRoot()
+    const recipient = await release.api.generateRecipientKeypair()
+    const recipientContext = release.api.createContactRecipientKeyContext(helperAccount, {
+      ...relationship,
+      helperPublicKeyB64u: recipient.publicKeyB64u,
+    })
+    const recipientEnvelope = await release.api.wrapContactRecipientPrivateKey(
+      helperRoot,
+      recipient.privateKey,
+      recipientContext,
+    )
+    recipient.privateKey.dispose()
+    const restoredRecipientKey = await release.api.openContactRecipientPrivateKeyEnvelope(
+      helperRoot,
+      recipientEnvelope,
+      recipientContext,
+    )
+    let wrongEpochDenied = false
+    try {
+      await release.api.openContactRecipientPrivateKeyEnvelope(
+        helperRoot,
+        recipientEnvelope,
+        release.api.createContactRecipientKeyContext(helperAccount, {
+          ...relationship,
+          helperPublicKeyB64u: recipient.publicKeyB64u,
+          relationshipEpoch: 3,
+        }),
+      )
+    } catch {
+      wrongEpochDenied = true
+    }
+    restoredRecipientKey.dispose()
+    helperRoot.dispose()
     root.dispose()
     const checks = {
       schema: release.schemaVersion === 1,
@@ -74,6 +119,7 @@ try {
       opaque: typeof start.registrationRequest === 'string',
       stableRoot: typeof publicKey === 'string',
       objectKey: JSON.stringify([...objectKey]) === JSON.stringify([...reopenedObjectKey]),
+      contactRecipientKey: Object.keys(restoredRecipientKey).length === 0 && wrongEpochDenied,
     }
     return { ok: Object.values(checks).every(Boolean), reason: JSON.stringify(checks) }
   })
@@ -101,6 +147,8 @@ try {
     checks: [
       'SRI-valid self-contained artifact performs OPAQUE and stable-root operations',
       'root-bound object-key envelope round-trips in the public artifact',
+      'helper-root-bound recipient private-key envelope restores only an opaque handle',
+      'recipient private-key envelope rejects stale relationship epoch',
       'tampered artifact installs no release global',
       'missing artifact installs no release global',
       'artifact performs no secondary network request',

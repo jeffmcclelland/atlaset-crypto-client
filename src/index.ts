@@ -9,6 +9,7 @@ export {
   createOpaqueCredentialContext,
   createPasswordRootContext,
   createObjectKeyContext,
+  createContactRecipientKeyContext,
   createWordRootContext,
   createRecoveryProofKeyContext,
   createRecoveryProofContext,
@@ -19,6 +20,7 @@ export {
   type AccountContext,
   type RecoveryProofChallenge,
   type ContactRootContextInput,
+  type ContactRecipientKeyContextInput,
   type ContactTransferContextInput,
   type InheritanceGrantContextInput,
 } from './protocolContext'
@@ -61,6 +63,11 @@ export {
 } from './accountRoot'
 
 export { wrapObjectKey, openObjectKeyEnvelope } from './objectKeys'
+
+export {
+  wrapContactRecipientPrivateKey,
+  openContactRecipientPrivateKeyEnvelope,
+} from './contactRecipientKeys'
 
 export { createRecoveryKit, openRecoveryKit, type RecoveryKit } from './recoveryKit'
 

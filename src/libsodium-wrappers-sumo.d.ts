@@ -72,6 +72,7 @@ declare module 'libsodium-wrappers-sumo' {
     publicKey: Uint8Array,
     privateKey: Uint8Array
   ): Uint8Array
+  function crypto_scalarmult_base(privateKey: Uint8Array): Uint8Array
   const crypto_box_PUBLICKEYBYTES: number
   const crypto_box_SECRETKEYBYTES: number
   const crypto_box_SEEDBYTES: number
@@ -120,6 +121,7 @@ declare module 'libsodium-wrappers-sumo' {
     crypto_box_seal: typeof crypto_box_seal
     crypto_box_easy: typeof crypto_box_easy
     crypto_box_seal_open: typeof crypto_box_seal_open
+    crypto_scalarmult_base: typeof crypto_scalarmult_base
     crypto_box_PUBLICKEYBYTES: number
     crypto_box_SECRETKEYBYTES: number
     crypto_box_SEEDBYTES: number

@@ -38,6 +38,7 @@
     "transferSecretB64u": "W1xdXl9gYWJjZGVmZ2hpag",
     "transferPayloadB64u": "c3ludGhldGljIHByb3RlY3RlZCBjb250YWN0IHBhY2tldA",
     "objectOekB64u": "ZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5_gIGCg4Q",
+    "helperRootB64u": "tba3uLm6u7y9vr_AwcLDxMXGx8jJysvMzc7P0NHS09Q",
     "recipientPrivateKeyB64u": "c0aZ3IAGdHMG67W4Q4O4hQVvkzXRh5CsgsqhMr3n4Qs",
     "recipientPublicKeyB64u": "wjF5McRvhS-PonQUvcs4QnvA9kQD_JFiWXCuXpC7TEc"
   },
@@ -49,6 +50,7 @@
     "recoveryProofKeyB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsInJlY292ZXJ5LXByb29mLWtleSIsIjEyM2U0NTY3LWU4OWItNDJkMy1hNDU2LTQyNjYxNDE3NDAwMCIsNF0",
     "recoveryProofB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsInJlY292ZXJ5LXByb29mIiwiMTIzZTQ1NjctZTg5Yi00MmQzLWE0NTYtNDI2NjE0MTc0MDAwIiw0LCI3MjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLCJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFIiwyMDAwMDAwMDAwLDgsMywxMiwiQWdJQ0FnSUNBZ0lDQWdJQ0FnSUNBZ0lDQWdJQ0FnSUNBZ0lDQWdJQ0FnSSIsIkF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd01EQXdNREF3TURBd00iLCJyZXBsYWNlLWFsbCIsIkJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVEiXQ",
     "contactTransferB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsImNvbnRhY3QtdHJhbnNmZXIiLCIxMjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLDQsIjMyM2U0NTY3LWU4OWItNDJkMy1hNDU2LTQyNjYxNDE3NDAwMCIsIjQyM2U0NTY3LWU4OWItNDJkMy1hNDU2LTQyNjYxNDE3NDAwMCIsIjUyM2U0NTY3LWU4OWItNDJkMy1hNDU2LTQyNjYxNDE3NDAwMCIsMiwiNjIzZTQ1NjctZTg5Yi00MmQzLWE0NTYtNDI2NjE0MTc0MDAwIiwxLCJDQWdJQ0FnSUNBZ0lDQWdJQ0FnSUNBZ0lDQWdJQ0FnSUNBZ0lDQWdJQ0FnIiwyMDAwMDAwMDAwXQ",
+    "contactRecipientKeyB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsImNvbnRhY3QtcmVjaXBpZW50LWtleSIsIjQyM2U0NTY3LWU4OWItNDJkMy1hNDU2LTQyNjYxNDE3NDAwMCIsNiwiMTIzZTQ1NjctZTg5Yi00MmQzLWE0NTYtNDI2NjE0MTc0MDAwIiwiMzIzZTQ1NjctZTg5Yi00MmQzLWE0NTYtNDI2NjE0MTc0MDAwIiwiNDIzZTQ1NjctZTg5Yi00MmQzLWE0NTYtNDI2NjE0MTc0MDAwIiwiNTIzZTQ1NjctZTg5Yi00MmQzLWE0NTYtNDI2NjE0MTc0MDAwIiwid2pGNU1jUnZoUy1Qb25RVXZjczRRbnZBOWtRRF9KRmlXWEN1WHBDN1RFYyIsMiwicmVjb3ZlcnkiXQ",
     "inheritanceGrantB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsImluaGVyaXRhbmNlLWdyYW50IiwiMTIzZTQ1NjctZTg5Yi00MmQzLWE0NTYtNDI2NjE0MTc0MDAwIiw0LCI4MjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLCI5MjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLCJhMjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLDQsMiw4XQ"
   },
   "opaque": {
@@ -120,6 +122,26 @@
       "ciphertext_b64u": "4CbkTphrL65lhH0EM9S7ct3TQ5ygqIn_tCy6YcezIKuhhq33T8nNRWnHQ_Wbe_Hn3SU"
     }
   },
+  "contactRecipientKey": {
+    "helperAccount": {
+      "deploymentId": "atlaset-vector",
+      "ownerId": "423e4567-e89b-42d3-a456-426614174000",
+      "rootEpoch": 6
+    },
+    "relationshipId": "323e4567-e89b-42d3-a456-426614174000",
+    "ownerId": "123e4567-e89b-42d3-a456-426614174000",
+    "helperId": "423e4567-e89b-42d3-a456-426614174000",
+    "helperKeyId": "523e4567-e89b-42d3-a456-426614174000",
+    "helperPublicKeyB64u": "wjF5McRvhS-PonQUvcs4QnvA9kQD_JFiWXCuXpC7TEc",
+    "relationshipEpoch": 2,
+    "wrappingKeyB64u": "XE3Dz7H6gbYMUo_HKEz2eODcDHH1JbdNznKXPVZQsMc",
+    "envelope": {
+      "v": 2,
+      "alg": "xchacha20poly1305-ietf",
+      "nonce_b64u": "f4CBgoOEhYaHiImKi4yNjo-QkZKTlJWW",
+      "ciphertext_b64u": "6doTjXAwjsTf_AoJKpl3PVWQek0_gbtvMzEqpyYXgWzAf6Lxk25mTVfKcziLMc31"
+    }
+  },
   "inheritanceGrant": {
     "context": "inheritance-grant",
     "sealed": {
@@ -137,6 +159,7 @@
     "invalid-bip39-checksum",
     "invalid-transfer-checksum-or-padding",
     "recovery-mutation-substitution",
-    "recipient-or-grant-context-substitution"
+    "recipient-or-grant-context-substitution",
+    "contact-recipient-owner-helper-key-epoch-or-purpose-substitution"
   ]
 }

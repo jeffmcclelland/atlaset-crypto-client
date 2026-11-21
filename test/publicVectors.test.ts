@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import vectorsJson from '../vectors/recovery-v2-candidate-v1.json'
 import {
   createContactTransferContext,
+  createContactRecipientKeyContext,
   createInheritanceGrantContext,
   createObjectKeyContext,
   createPasswordRootContext,
@@ -11,6 +12,7 @@ import {
   importOpaqueExportKey,
   importRecipientPrivateKey,
   openContactTransfer,
+  openContactRecipientPrivateKeyEnvelope,
   openInheritanceGrant,
   openObjectKeyEnvelope,
   openPasswordEnvelope,
@@ -22,6 +24,7 @@ import {
   type SealedGrantV2,
 } from '../src/index'
 import { decodeBase64Url } from '../src/protocolEncoding'
+import { accountRootFromBytes } from '../src/accountRoot'
 
 type CandidateVectors = Awaited<ReturnType<typeof generateRecoveryV2CandidateVectors>>
 const vectors = vectorsJson as unknown as CandidateVectors
@@ -108,5 +111,41 @@ describe('public M1 candidate vectors', () => {
     expect(oek).toEqual(decodeBase64Url(vectors.inputs.objectOekB64u))
     transferSecret.dispose()
     recipientPrivateKey.dispose()
+  })
+
+  it('cold-opens the deterministic helper-root-bound recipient private-key envelope', async () => {
+    const helperRoot = accountRootFromBytes(decodeBase64Url(vectors.inputs.helperRootB64u))
+    const key = vectors.contactRecipientKey
+    const context = createContactRecipientKeyContext(key.helperAccount, {
+      relationshipId: key.relationshipId,
+      ownerId: key.ownerId,
+      helperId: key.helperId,
+      helperKeyId: key.helperKeyId,
+      helperPublicKeyB64u: key.helperPublicKeyB64u,
+      relationshipEpoch: key.relationshipEpoch,
+    })
+    const restored = await openContactRecipientPrivateKeyEnvelope(
+      helperRoot,
+      key.envelope as ProtocolEnvelopeV2,
+      context,
+    )
+    expect(Object.keys(restored)).toEqual([])
+    expect(JSON.stringify(restored)).toBe('{}')
+    const inheritanceContext = createInheritanceGrantContext(vectors.account, {
+      recipientId: '823e4567-e89b-42d3-a456-426614174000',
+      recipientKeyId: '923e4567-e89b-42d3-a456-426614174000',
+      objectId: 'a23e4567-e89b-42d3-a456-426614174000',
+      objectVersion: 4,
+      scopeEpoch: 2,
+      grantEpoch: 8,
+    })
+    await expect(openInheritanceGrant(
+      vectors.inheritanceGrant.sealed as SealedGrantV2,
+      key.helperPublicKeyB64u,
+      restored,
+      inheritanceContext,
+    )).resolves.toEqual(decodeBase64Url(vectors.inputs.objectOekB64u))
+    restored.dispose()
+    helperRoot.dispose()
   })
 })
