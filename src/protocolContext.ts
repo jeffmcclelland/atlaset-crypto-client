@@ -15,9 +15,12 @@ export type ProtocolContextKind =
   | 'password-root'
   | 'object-key'
   | 'contact-recipient-key'
+  | 'inheritance-recipient-key'
   | 'word-root'
   | 'recovery-proof-key'
   | 'recovery-proof'
+  | 'inheritance-manifest-key'
+  | 'inheritance-manifest'
   | 'contact-root'
   | 'contact-transfer'
   | 'inheritance-grant'
@@ -179,6 +182,58 @@ export function contactRecipientPublicKey(
   return publicKey
 }
 
+export interface InheritanceRecipientKeyContextInput {
+  ownerId: string
+  recipientId: string
+  relationshipId: string
+  recipientKeyId: string
+  recipientPublicKeyB64u: string
+  relationshipEpoch: number
+  purpose: 'inheritance'
+}
+
+const inheritanceRecipientPublicKeys = new WeakMap<
+  ProtocolContext<'inheritance-recipient-key'>,
+  string
+>()
+
+export function createInheritanceRecipientKeyContext(
+  recipientAccount: AccountContext,
+  input: InheritanceRecipientKeyContextInput,
+): ProtocolContext<'inheritance-recipient-key'> {
+  assertCanonicalUuid(input.ownerId, 'ownerId')
+  assertCanonicalUuid(input.recipientId, 'recipientId')
+  assertCanonicalUuid(input.relationshipId, 'relationshipId')
+  assertCanonicalUuid(input.recipientKeyId, 'recipientKeyId')
+  decodeBase64Url(input.recipientPublicKeyB64u, 32)
+  assertSafeEpoch(input.relationshipEpoch, 'relationshipEpoch')
+  if (input.purpose !== 'inheritance') throw new Error('purpose must be inheritance')
+  if (recipientAccount.ownerId !== input.recipientId) {
+    throw new Error('recipientId must match the recipient AccountRoot owner')
+  }
+  const context = createContext('inheritance-recipient-key', recipientAccount, [
+    input.ownerId,
+    input.recipientId,
+    input.relationshipId,
+    input.recipientKeyId,
+    input.recipientPublicKeyB64u,
+    input.relationshipEpoch,
+    input.purpose,
+  ])
+  inheritanceRecipientPublicKeys.set(context, input.recipientPublicKeyB64u)
+  return context
+}
+
+export function inheritanceRecipientPublicKey(
+  context: ProtocolContext<'inheritance-recipient-key'>,
+): string {
+  const publicKey = inheritanceRecipientPublicKeys.get(context)
+  if (!publicKey) {
+    throw new Error('Inheritance recipient-key context must come from its fixed-schema builder')
+  }
+  return publicKey
+}
+
 export function createWordRootContext(
   account: AccountContext,
   kitEpoch: number,
@@ -191,6 +246,56 @@ export function createRecoveryProofKeyContext(
   account: AccountContext,
 ): ProtocolContext<'recovery-proof-key'> {
   return createContext('recovery-proof-key', account, [])
+}
+
+export function createInheritanceManifestKeyContext(
+  account: AccountContext,
+): ProtocolContext<'inheritance-manifest-key'> {
+  return createContext('inheritance-manifest-key', account, ['inheritance'])
+}
+
+export interface InheritanceManifestChallenge {
+  manifestDigestB64u: string
+  objectId: string
+  objectVersion: number
+  recipientId: string
+  recipientKeyId: string
+  recipientPublicKeyB64u: string
+  relationshipId: string
+  relationshipEpoch: number
+  scopeEpoch: number
+  grantEpoch: number
+  purpose: 'inheritance'
+}
+
+export function createInheritanceManifestContext(
+  account: AccountContext,
+  challenge: InheritanceManifestChallenge,
+): ProtocolContext<'inheritance-manifest'> {
+  assertDigest(challenge.manifestDigestB64u, 'manifestDigestB64u')
+  assertCanonicalUuid(challenge.objectId, 'objectId')
+  assertSafeEpoch(challenge.objectVersion, 'objectVersion')
+  assertCanonicalUuid(challenge.recipientId, 'recipientId')
+  assertCanonicalUuid(challenge.recipientKeyId, 'recipientKeyId')
+  decodeBase64Url(challenge.recipientPublicKeyB64u, 32)
+  assertCanonicalUuid(challenge.relationshipId, 'relationshipId')
+  assertSafeEpoch(challenge.relationshipEpoch, 'relationshipEpoch')
+  assertSafeEpoch(challenge.scopeEpoch, 'scopeEpoch')
+  assertSafeEpoch(challenge.grantEpoch, 'grantEpoch')
+  if (challenge.purpose !== 'inheritance') throw new Error('purpose must be inheritance')
+  return createContext('inheritance-manifest', account, [
+    challenge.manifestDigestB64u,
+    challenge.objectId,
+    challenge.objectVersion,
+    challenge.recipientId,
+    challenge.recipientKeyId,
+    challenge.recipientPublicKeyB64u,
+    challenge.relationshipId,
+    challenge.relationshipEpoch,
+    challenge.scopeEpoch,
+    challenge.grantEpoch,
+    challenge.purpose,
+  ])
 }
 
 export interface RecoveryProofChallenge {

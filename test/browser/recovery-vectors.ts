@@ -5,6 +5,7 @@ import {
   createContactTransferContext,
   createContactRecipientKeyContext,
   createInheritanceGrantContext,
+  createInheritanceRecipientKeyContext,
   createOpaqueCredentialContext,
   createObjectKeyContext,
   createPasswordEnvelope,
@@ -18,6 +19,7 @@ import {
   openContactTransfer,
   openContactRecipientPrivateKeyEnvelope,
   openInheritanceGrant,
+  openInheritanceRecipientPrivateKeyEnvelope,
   openObjectKeyEnvelope,
   openPasswordEnvelope,
   openRecoveryKit,
@@ -26,6 +28,7 @@ import {
   startOpaqueLogin,
   startOpaqueRegistration,
   verifyRecoveryProof,
+  verifyInheritanceManifestProof,
   type ProtocolEnvelopeV2,
   type RecoveryProofV2,
   type SealedGrantV2,
@@ -195,6 +198,61 @@ async function run() {
       JSON.stringify([...reopenedRecipientOek]) === JSON.stringify([...decodeBase64Url(vectors.inputs.objectOekB64u)]),
   )
 
+  const inheritanceRecipient = vectors.inheritanceRecipientKey
+  const inheritanceRecipientRoot = accountRootFromBytes(
+    decodeBase64Url(vectors.inputs.inheritanceRecipientRootB64u),
+  )
+  const restoredInheritanceRecipientKey = await openInheritanceRecipientPrivateKeyEnvelope(
+    inheritanceRecipientRoot,
+    inheritanceRecipient.envelope as ProtocolEnvelopeV2,
+    createInheritanceRecipientKeyContext(inheritanceRecipient.recipientAccount, {
+      ownerId: inheritanceRecipient.ownerId,
+      recipientId: inheritanceRecipient.recipientId,
+      relationshipId: inheritanceRecipient.relationshipId,
+      recipientKeyId: inheritanceRecipient.recipientKeyId,
+      recipientPublicKeyB64u: inheritanceRecipient.recipientPublicKeyB64u,
+      relationshipEpoch: inheritanceRecipient.relationshipEpoch,
+      purpose: inheritanceRecipient.purpose,
+    }),
+  )
+  const inheritanceRecipientOek = await openInheritanceGrant(
+    inheritanceRecipient.grant as SealedGrantV2,
+    inheritanceRecipient.recipientPublicKeyB64u,
+    restoredInheritanceRecipientKey,
+    createInheritanceGrantContext(vectors.account, {
+      recipientId: inheritanceRecipient.recipientId,
+      recipientKeyId: inheritanceRecipient.recipientKeyId,
+      objectId: vectors.objectKey.objectId,
+      objectVersion: 4,
+      scopeEpoch: 2,
+      grantEpoch: 8,
+    }),
+  )
+  check(
+    'inheritance recipient-root-bound private-key envelope',
+    Object.keys(restoredInheritanceRecipientKey).length === 0 &&
+      JSON.stringify([...inheritanceRecipientOek]) ===
+        JSON.stringify([...decodeBase64Url(vectors.inputs.objectOekB64u)]),
+  )
+  check(
+    'inheritance manifest proof',
+    await verifyInheritanceManifestProof(
+      vectors.inheritanceManifestProof.publicKeyB64u,
+      vectors.account,
+      vectors.inheritanceManifestProof.challenge,
+      vectors.inheritanceManifestProof.proof,
+    ),
+  )
+  check(
+    'inheritance manifest rejects grant-epoch substitution',
+    !(await verifyInheritanceManifestProof(
+      vectors.inheritanceManifestProof.publicKeyB64u,
+      vectors.account,
+      { ...vectors.inheritanceManifestProof.challenge, grantEpoch: 9 },
+      vectors.inheritanceManifestProof.proof,
+    )),
+  )
+
   await opaque.ready
   const password = '  Browser OPAQUE 🔐 vector  '
   const opaqueContext = createOpaqueCredentialContext(vectors.account, 13)
@@ -250,6 +308,8 @@ async function run() {
   recipientPrivateKey.dispose()
   restoredRecipientKey.dispose()
   helperRoot.dispose()
+  restoredInheritanceRecipientKey.dispose()
+  inheritanceRecipientRoot.dispose()
   registration.exportKey.dispose()
   login.exportKey.dispose()
   liveRoot.dispose()

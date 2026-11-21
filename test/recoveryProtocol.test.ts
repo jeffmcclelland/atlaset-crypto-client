@@ -8,8 +8,10 @@ import {
   createContactRecipientKeyContext,
   createContactRootContext,
   createContactTransferContext,
+  createInheritanceManifestProof,
   createInheritanceGrant,
   createInheritanceGrantContext,
+  createInheritanceRecipientKeyContext,
   createOpaqueCredentialContext,
   createObjectKeyContext,
   createPasswordEnvelope,
@@ -29,6 +31,7 @@ import {
   openContactRecipientPrivateKeyEnvelope,
   openContactTransfer,
   openInheritanceGrant,
+  openInheritanceRecipientPrivateKeyEnvelope,
   openObjectKeyEnvelope,
   openPasswordEnvelope,
   openProtocolEnvelope,
@@ -39,13 +42,15 @@ import {
   startOpaqueLogin,
   startOpaqueRegistration,
   verifyRecoveryProof,
+  verifyInheritanceManifestProof,
   wrapObjectKey,
   wrapContactRecipientPrivateKey,
+  wrapInheritanceRecipientPrivateKey,
   type AccountContext,
   type RecoveryProofChallenge,
 } from '../src/index'
 import { accountRootFromBytes } from '../src/accountRoot'
-import { encodeBase64Url, hkdfSha256, utf8 } from '../src/protocolEncoding'
+import { decodeBase64Url, encodeBase64Url, hkdfSha256, utf8 } from '../src/protocolEncoding'
 import { sealProtocolEnvelopeWithNonce } from '../src/protocolEnvelope'
 import { PASSWORD_ROOT_WRAP_PURPOSE } from '../src/protocolProfile'
 import { copyAccountRoot } from '../src/secretHandles'
@@ -598,6 +603,222 @@ describe('transfer code, contact packet and inheritance grant', () => {
     ).rejects.toThrow('authentication failed')
     recipient.privateKey.dispose()
     other.privateKey.dispose()
+  })
+
+  it('cold-restores only the exact inheritance recipient key under the recipient AccountRoot', async () => {
+    const recipientAccount: AccountContext = {
+      deploymentId: account.deploymentId,
+      ownerId: recipientId,
+      rootEpoch: 7,
+    }
+    const recipientRootBytes = sequence(32, 211)
+    const recipientRoot = accountRootFromBytes(recipientRootBytes)
+    const recipient = await generateRecipientKeypair()
+    const context = createInheritanceRecipientKeyContext(recipientAccount, {
+      ownerId: account.ownerId,
+      recipientId,
+      relationshipId,
+      recipientKeyId,
+      recipientPublicKeyB64u: recipient.publicKeyB64u,
+      relationshipEpoch: 3,
+      purpose: 'inheritance',
+    })
+    const envelope = await wrapInheritanceRecipientPrivateKey(
+      recipientRoot,
+      recipient.privateKey,
+      context,
+    )
+    recipient.privateKey.dispose()
+    recipientRoot.dispose()
+
+    const coldRoot = accountRootFromBytes(recipientRootBytes)
+    const restored = await openInheritanceRecipientPrivateKeyEnvelope(coldRoot, envelope, context)
+    const grantContext = createInheritanceGrantContext(account, {
+      recipientId,
+      recipientKeyId,
+      objectId,
+      objectVersion: 4,
+      scopeEpoch: 2,
+      grantEpoch: 8,
+    })
+    const oek = sequence(32, 77)
+    const sealed = await createInheritanceGrant(oek, recipient.publicKeyB64u, grantContext)
+    await expect(openInheritanceGrant(sealed, recipient.publicKeyB64u, restored, grantContext))
+      .resolves.toEqual(oek)
+
+    const wrongEpoch = createInheritanceRecipientKeyContext(recipientAccount, {
+      ownerId: account.ownerId,
+      recipientId,
+      relationshipId,
+      recipientKeyId,
+      recipientPublicKeyB64u: recipient.publicKeyB64u,
+      relationshipEpoch: 4,
+      purpose: 'inheritance',
+    })
+    await expect(openInheritanceRecipientPrivateKeyEnvelope(coldRoot, envelope, wrongEpoch))
+      .rejects.toThrow('authentication failed')
+
+    const wrongRoot = accountRootFromBytes(sequence(32, 212))
+    await expect(openInheritanceRecipientPrivateKeyEnvelope(wrongRoot, envelope, context))
+      .rejects.toThrow('authentication failed')
+    wrongRoot.dispose()
+
+    const otherRecipient = await generateRecipientKeypair()
+    const substitutedContexts = [
+      createInheritanceRecipientKeyContext(recipientAccount, {
+        ownerId: otherAccount.ownerId,
+        recipientId,
+        relationshipId,
+        recipientKeyId,
+        recipientPublicKeyB64u: recipient.publicKeyB64u,
+        relationshipEpoch: 3,
+        purpose: 'inheritance',
+      }),
+      createInheritanceRecipientKeyContext(recipientAccount, {
+        ownerId: account.ownerId,
+        recipientId,
+        relationshipId: requestId,
+        recipientKeyId,
+        recipientPublicKeyB64u: recipient.publicKeyB64u,
+        relationshipEpoch: 3,
+        purpose: 'inheritance',
+      }),
+      createInheritanceRecipientKeyContext(recipientAccount, {
+        ownerId: account.ownerId,
+        recipientId,
+        relationshipId,
+        recipientKeyId: helperKeyId,
+        recipientPublicKeyB64u: recipient.publicKeyB64u,
+        relationshipEpoch: 3,
+        purpose: 'inheritance',
+      }),
+      createInheritanceRecipientKeyContext(recipientAccount, {
+        ownerId: account.ownerId,
+        recipientId,
+        relationshipId,
+        recipientKeyId,
+        recipientPublicKeyB64u: otherRecipient.publicKeyB64u,
+        relationshipEpoch: 3,
+        purpose: 'inheritance',
+      }),
+    ]
+    for (const substitutedContext of substitutedContexts) {
+      await expect(openInheritanceRecipientPrivateKeyEnvelope(
+        coldRoot,
+        envelope,
+        substitutedContext,
+      )).rejects.toThrow('authentication failed')
+    }
+    const tamperedCiphertext = decodeBase64Url(envelope.ciphertext_b64u)
+    tamperedCiphertext[0] ^= 1
+    await expect(openInheritanceRecipientPrivateKeyEnvelope(coldRoot, {
+      ...envelope,
+      ciphertext_b64u: encodeBase64Url(tamperedCiphertext),
+    }, context)).rejects.toThrow('authentication failed')
+    await expect(wrapInheritanceRecipientPrivateKey(
+      coldRoot,
+      otherRecipient.privateKey,
+      context,
+    )).rejects.toThrow('does not match the pinned inheritance public key')
+    expect(() => createInheritanceRecipientKeyContext(recipientAccount, {
+      ownerId: account.ownerId,
+      recipientId: helperId,
+      relationshipId,
+      recipientKeyId,
+      recipientPublicKeyB64u: recipient.publicKeyB64u,
+      relationshipEpoch: 3,
+      purpose: 'inheritance',
+    })).toThrow('recipientId must match the recipient AccountRoot owner')
+    await expect(openInheritanceRecipientPrivateKeyEnvelope(
+      coldRoot,
+      envelope,
+      createContactRecipientKeyContext(recipientAccount, {
+        ownerId: account.ownerId,
+        relationshipId,
+        helperId: recipientId,
+        helperKeyId: recipientKeyId,
+        helperPublicKeyB64u: recipient.publicKeyB64u,
+        relationshipEpoch: 3,
+      }) as never,
+    )).rejects.toThrow('requires an inheritance-recipient-key context')
+
+    otherRecipient.privateKey.dispose()
+    restored.dispose()
+    coldRoot.dispose()
+  })
+
+  it('signs the exact inheritance manifest with a separately derived purpose key', async () => {
+    const ownerRoot = accountRootFromBytes(sequence(32, 171))
+    const recipient = await generateRecipientKeypair()
+    const manifest = {
+      manifestDigestB64u: digest(10),
+      objectId,
+      objectVersion: 4,
+      recipientId,
+      recipientKeyId,
+      recipientPublicKeyB64u: recipient.publicKeyB64u,
+      relationshipId,
+      relationshipEpoch: 3,
+      scopeEpoch: 2,
+      grantEpoch: 8,
+      purpose: 'inheritance' as const,
+    }
+    const created = await createInheritanceManifestProof(ownerRoot, account, manifest)
+    const substitutedRecipient = await generateRecipientKeypair()
+    await expect(verifyInheritanceManifestProof(
+      created.publicKeyB64u,
+      account,
+      manifest,
+      created.proof,
+    )).resolves.toBe(true)
+    await expect(verifyInheritanceManifestProof(
+      created.publicKeyB64u,
+      account,
+      { ...manifest, objectVersion: 5 },
+      created.proof,
+    )).resolves.toBe(false)
+    for (const substitution of [
+      { manifestDigestB64u: digest(11) },
+      { objectId: requestId },
+      { recipientId: helperId },
+      { recipientKeyId: helperKeyId },
+      { recipientPublicKeyB64u: substitutedRecipient.publicKeyB64u },
+      { relationshipId: requestId },
+      { relationshipEpoch: 4 },
+      { scopeEpoch: 3 },
+      { grantEpoch: 9 },
+    ]) {
+      await expect(verifyInheritanceManifestProof(
+        created.publicKeyB64u,
+        account,
+        { ...manifest, ...substitution },
+        created.proof,
+      )).resolves.toBe(false)
+    }
+    const tamperedSignature = decodeBase64Url(created.proof.signature_b64u)
+    tamperedSignature[0] ^= 1
+    await expect(verifyInheritanceManifestProof(
+      created.publicKeyB64u,
+      account,
+      manifest,
+      { ...created.proof, signature_b64u: encodeBase64Url(tamperedSignature) },
+    )).resolves.toBe(false)
+    await expect(verifyInheritanceManifestProof(
+      created.publicKeyB64u,
+      { ...account, rootEpoch: account.rootEpoch + 1 },
+      manifest,
+      created.proof,
+    )).resolves.toBe(false)
+    await expect(verifyInheritanceManifestProof(
+      created.publicKeyB64u,
+      account,
+      { ...manifest, purpose: 'recovery' as 'inheritance' },
+      created.proof,
+    )).rejects.toThrow('purpose must be inheritance')
+
+    ownerRoot.dispose()
+    recipient.privateKey.dispose()
+    substitutedRecipient.privateKey.dispose()
   })
 })
 

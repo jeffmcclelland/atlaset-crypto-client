@@ -48,9 +48,12 @@ of 32 bytes. Each builder enforces a fixed field count/order:
 | `password-root` | profile ID, credential generation |
 | `object-key` | object UUID |
 | `contact-recipient-key` | recovered owner, relationship, helper, helper-key ID/public key, relationship epoch and fixed `recovery` role; the context owner/root epoch are the helper account |
+| `inheritance-recipient-key` | owner, recipient, inheritance relationship, recipient-key ID/public key, relationship epoch and fixed `inheritance` role; the context owner/root epoch are the recipient account |
 | `word-root` | kit epoch |
 | `recovery-proof-key` | none |
 | `recovery-proof` | operation, nonce, expiry, security/relationship epochs, new generation, registration/envelope digests, explicit `replace-all` or `preserve` factor policy, replacement-manifest digest |
+| `inheritance-manifest-key` | fixed `inheritance` role |
+| `inheritance-manifest` | manifest digest, object/version, recipient key ID/public key, relationship/relationship epoch, scope/grant epochs and fixed `inheritance` purpose |
 | `contact-root` | relationship, helper, helper-key and relationship epoch |
 | `contact-transfer` | contact fields plus request, request epoch, device-key digest and expiry |
 | `inheritance-grant` | recipient, recipient-key, object, object version, scope epoch and grant epoch |
@@ -61,8 +64,10 @@ UTF-8 purpose label:
 - `atlaset/password-root-wrap/v2`
 - `atlaset/object-key-wrap/v2`
 - `atlaset/contact-recipient-key-wrap/v2`
+- `atlaset/inheritance-recipient-key-wrap/v2`
 - `atlaset/word-root-wrap/v2`
 - `atlaset/recovery-proof/v2`
+- `atlaset/inheritance-manifest-proof/v2`
 - `atlaset/server-root-wrap/v1`
 - `atlaset/contact-transfer/v1`
 
@@ -105,6 +110,16 @@ before useful plaintext is returned.
   open both verify that the private key derives the pinned X25519 public key;
   the application receives an envelope or restored opaque handle, never raw
   private-key bytes.
+- An inheritance recipient private key uses a distinct package-owned wrap/open
+  contract under that recipient's AccountRoot. Its context binds the owner,
+  recipient, inheritance relationship, key ID/public key, relationship epoch
+  and inheritance purpose. It cannot be opened through the recovery-contact
+  context or purpose.
+- The owner-signed inheritance manifest uses a separately domain-derived Ed25519
+  key. Its signature covers the exact canonical manifest digest, owner root
+  epoch, object/version, recipient key ID/public key, relationship and epoch,
+  scope/grant epochs and inheritance purpose. It is not a recovery root proof
+  and cannot be replayed as one.
 - Sealed grants use libsodium X25519 sealed boxes and embed the exact canonical
   context inside the sealed plaintext. Sealed boxes do not authenticate the
   sender; the production owner-signed manifest remains required at integration.
@@ -126,7 +141,10 @@ Required negatives include profile/downgrade, wrong purpose/generation,
 noncanonical/malformed encoding, BIP39 checksum, transfer checksum/padding,
 recovery mutation substitution, recipient substitution and grant-context
 substitution, plus helper-root/owner/helper/relationship/key/epoch substitution
-and recipient-key-envelope tampering.
+and recipient-key-envelope tampering. The inheritance boundary additionally
+rejects recipient-root/owner/recipient/relationship/key/public-key/epoch/purpose
+substitution, envelope tampering and manifest/object/version/scope/grant/root-
+epoch substitution.
 
 ## Explicit limits and next gates
 
@@ -138,7 +156,7 @@ and recipient-key-envelope tampering.
 - M3 supplies durable server state, coordinator policy, shared revocation and the
   production private-Broadcast adapter. This package contains no Supabase, email,
   analytics or endpoint code.
-- Contact pairing/manifest ceremony, inheritance catalogue completeness, root/key
+- Contact pairing ceremony, inheritance catalogue completeness, root/key
   hierarchy rotation and migration orchestration remain M5–M7 application work.
 - Legacy helpers remain available only through the explicit
   `legacy-migration` subpath and are not approved for new v2 flows.

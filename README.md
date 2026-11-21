@@ -22,6 +22,9 @@ The package root now exposes the v2 contract:
 - complementary recovery-contact packets and context-bound X25519 sealed grants;
 - helper-AccountRoot-bound recipient private-key envelopes that restore only an
   opaque key handle and reject relationship/key/epoch/purpose substitution.
+- inheritance-recipient-AccountRoot-bound private-key envelopes and separately
+  domain-derived owner manifest proofs, each bound to the exact inheritance
+  relationship, recipient key, epochs, object scope and purpose.
 
 Secret handles serialize as empty objects and expose only `dispose` and
 `isDisposed`. They reduce accidental leakage; they are not an enclave or a
@@ -59,8 +62,9 @@ npm audit
 
 `vectors:generate` must leave the committed vector byte-identical. The browser
 check regenerates the same vectors in Chromium and performs a real Serenity
-registration/login/export-key/root-open flow plus root-bound object-key and
-helper recipient-private-key envelopes.
+registration/login/export-key/root-open flow plus root-bound object-key,
+recovery-contact and inheritance-recipient envelopes and the inheritance
+manifest proof.
 
 Package publication, an SRI/self-contained browser artifact, app integration and
 production operation are separate milestones. Independent cryptographic review

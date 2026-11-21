@@ -1,5 +1,5 @@
 declare const CONTEXT_CONSTRUCTOR: unique symbol;
-export type ProtocolContextKind = 'opaque-credential' | 'password-root' | 'object-key' | 'contact-recipient-key' | 'word-root' | 'recovery-proof-key' | 'recovery-proof' | 'contact-root' | 'contact-transfer' | 'inheritance-grant';
+export type ProtocolContextKind = 'opaque-credential' | 'password-root' | 'object-key' | 'contact-recipient-key' | 'inheritance-recipient-key' | 'word-root' | 'recovery-proof-key' | 'recovery-proof' | 'inheritance-manifest-key' | 'inheritance-manifest' | 'contact-root' | 'contact-transfer' | 'inheritance-grant';
 export interface AccountContext {
     deploymentId: string;
     ownerId: string;
@@ -29,8 +29,34 @@ export interface ContactRecipientKeyContextInput {
 }
 export declare function createContactRecipientKeyContext(helperAccount: AccountContext, input: ContactRecipientKeyContextInput): ProtocolContext<'contact-recipient-key'>;
 export declare function contactRecipientPublicKey(context: ProtocolContext<'contact-recipient-key'>): string;
+export interface InheritanceRecipientKeyContextInput {
+    ownerId: string;
+    recipientId: string;
+    relationshipId: string;
+    recipientKeyId: string;
+    recipientPublicKeyB64u: string;
+    relationshipEpoch: number;
+    purpose: 'inheritance';
+}
+export declare function createInheritanceRecipientKeyContext(recipientAccount: AccountContext, input: InheritanceRecipientKeyContextInput): ProtocolContext<'inheritance-recipient-key'>;
+export declare function inheritanceRecipientPublicKey(context: ProtocolContext<'inheritance-recipient-key'>): string;
 export declare function createWordRootContext(account: AccountContext, kitEpoch: number): ProtocolContext<'word-root'>;
 export declare function createRecoveryProofKeyContext(account: AccountContext): ProtocolContext<'recovery-proof-key'>;
+export declare function createInheritanceManifestKeyContext(account: AccountContext): ProtocolContext<'inheritance-manifest-key'>;
+export interface InheritanceManifestChallenge {
+    manifestDigestB64u: string;
+    objectId: string;
+    objectVersion: number;
+    recipientId: string;
+    recipientKeyId: string;
+    recipientPublicKeyB64u: string;
+    relationshipId: string;
+    relationshipEpoch: number;
+    scopeEpoch: number;
+    grantEpoch: number;
+    purpose: 'inheritance';
+}
+export declare function createInheritanceManifestContext(account: AccountContext, challenge: InheritanceManifestChallenge): ProtocolContext<'inheritance-manifest'>;
 export interface RecoveryProofChallenge {
     operationId: string;
     nonceB64u: string;

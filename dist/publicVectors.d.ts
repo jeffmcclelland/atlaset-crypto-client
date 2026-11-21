@@ -38,6 +38,9 @@ export declare function generateRecoveryV2CandidateVectors(): Promise<{
         readonly helperRootB64u: string;
         readonly recipientPrivateKeyB64u: string;
         readonly recipientPublicKeyB64u: string;
+        readonly inheritanceRecipientRootB64u: string;
+        readonly inheritanceRecipientPrivateKeyB64u: string;
+        readonly inheritanceRecipientPublicKeyB64u: string;
     };
     readonly contexts: {
         opaqueCredentialB64u: string;
@@ -48,7 +51,10 @@ export declare function generateRecoveryV2CandidateVectors(): Promise<{
         recoveryProofB64u: string;
         contactTransferB64u: string;
         contactRecipientKeyB64u: string;
+        inheritanceRecipientKeyB64u: string;
         inheritanceGrantB64u: string;
+        inheritanceManifestKeyB64u: string;
+        inheritanceManifestB64u: string;
     };
     readonly opaque: {
         readonly identifiers: import("./opaqueClient").OpaqueProtocolIdentifiers;
@@ -91,10 +97,39 @@ export declare function generateRecoveryV2CandidateVectors(): Promise<{
         readonly wrappingKeyB64u: string;
         readonly envelope: import("./protocolEnvelope").ProtocolEnvelopeV2;
     };
+    readonly inheritanceRecipientKey: {
+        readonly recipientAccount: AccountContext;
+        readonly ownerId: string;
+        readonly recipientId: string;
+        readonly relationshipId: "323e4567-e89b-42d3-a456-426614174000";
+        readonly recipientKeyId: "923e4567-e89b-42d3-a456-426614174000";
+        readonly recipientPublicKeyB64u: string;
+        readonly relationshipEpoch: 3;
+        readonly purpose: "inheritance";
+        readonly envelope: import("./protocolEnvelope").ProtocolEnvelopeV2;
+        readonly grant: import("./inheritanceGrants").SealedGrantV2;
+    };
+    readonly inheritanceManifestProof: {
+        readonly challenge: {
+            manifestDigestB64u: string;
+            objectId: string;
+            objectVersion: number;
+            recipientId: string;
+            recipientKeyId: string;
+            recipientPublicKeyB64u: string;
+            relationshipId: string;
+            relationshipEpoch: number;
+            scopeEpoch: number;
+            grantEpoch: number;
+            purpose: "inheritance";
+        };
+        readonly publicKeyB64u: string;
+        readonly proof: import("./inheritanceManifestProof").InheritanceManifestProofV2;
+    };
     readonly inheritanceGrant: {
         readonly context: "inheritance-grant";
         readonly sealed: import("./inheritanceGrants").SealedGrantV2;
     };
-    readonly requiredNegativeCases: readonly ["unknown-profile", "credential-generation-downgrade", "wrong-purpose-context", "noncanonical-base64url", "malformed-or-extra-envelope-fields", "invalid-bip39-checksum", "invalid-transfer-checksum-or-padding", "recovery-mutation-substitution", "recipient-or-grant-context-substitution", "contact-recipient-owner-helper-key-epoch-or-purpose-substitution"];
+    readonly requiredNegativeCases: readonly ["unknown-profile", "credential-generation-downgrade", "wrong-purpose-context", "noncanonical-base64url", "malformed-or-extra-envelope-fields", "invalid-bip39-checksum", "invalid-transfer-checksum-or-padding", "recovery-mutation-substitution", "recipient-or-grant-context-substitution", "contact-recipient-owner-helper-key-epoch-or-purpose-substitution", "inheritance-recipient-owner-recipient-key-epoch-or-purpose-substitution", "inheritance-manifest-object-recipient-key-scope-grant-relationship-or-root-epoch-substitution"];
 }>;
 //# sourceMappingURL=publicVectors.d.ts.map

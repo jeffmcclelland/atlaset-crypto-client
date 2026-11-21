@@ -10,19 +10,24 @@ export {
   createPasswordRootContext,
   createObjectKeyContext,
   createContactRecipientKeyContext,
+  createInheritanceRecipientKeyContext,
   createWordRootContext,
   createRecoveryProofKeyContext,
   createRecoveryProofContext,
   createContactRootContext,
   createContactTransferContext,
   createInheritanceGrantContext,
+  createInheritanceManifestKeyContext,
+  createInheritanceManifestContext,
   type ProtocolContextKind,
   type AccountContext,
   type RecoveryProofChallenge,
   type ContactRootContextInput,
   type ContactRecipientKeyContextInput,
+  type InheritanceRecipientKeyContextInput,
   type ContactTransferContextInput,
   type InheritanceGrantContextInput,
+  type InheritanceManifestChallenge,
 } from './protocolContext'
 
 export {
@@ -69,6 +74,11 @@ export {
   openContactRecipientPrivateKeyEnvelope,
 } from './contactRecipientKeys'
 
+export {
+  wrapInheritanceRecipientPrivateKey,
+  openInheritanceRecipientPrivateKeyEnvelope,
+} from './inheritanceRecipientKeys'
+
 export { createRecoveryKit, openRecoveryKit, type RecoveryKit } from './recoveryKit'
 
 export {
@@ -78,6 +88,14 @@ export {
   verifyRecoveryProof,
   type RecoveryProofV2,
 } from './recoveryProof'
+
+export {
+  INHERITANCE_MANIFEST_PROOF_ALGORITHM,
+  createInheritanceManifestProof,
+  verifyInheritanceManifestProof,
+  type InheritanceManifestProofV2,
+  type CreatedInheritanceManifestProof,
+} from './inheritanceManifestProof'
 
 export {
   createTransferCode,

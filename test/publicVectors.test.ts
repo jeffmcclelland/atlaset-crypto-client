@@ -4,6 +4,7 @@ import {
   createContactTransferContext,
   createContactRecipientKeyContext,
   createInheritanceGrantContext,
+  createInheritanceRecipientKeyContext,
   createObjectKeyContext,
   createPasswordRootContext,
   createWordRootContext,
@@ -14,11 +15,13 @@ import {
   openContactTransfer,
   openContactRecipientPrivateKeyEnvelope,
   openInheritanceGrant,
+  openInheritanceRecipientPrivateKeyEnvelope,
   openObjectKeyEnvelope,
   openPasswordEnvelope,
   openRecoveryKit,
   parseTransferCode,
   verifyRecoveryProof,
+  verifyInheritanceManifestProof,
   type ProtocolEnvelopeV2,
   type RecoveryProofV2,
   type SealedGrantV2,
@@ -147,5 +150,54 @@ describe('public M1 candidate vectors', () => {
     )).resolves.toEqual(decodeBase64Url(vectors.inputs.objectOekB64u))
     restored.dispose()
     helperRoot.dispose()
+  })
+
+  it('cold-opens and verifies the inheritance-only recipient and manifest vectors', async () => {
+    const key = vectors.inheritanceRecipientKey
+    const recipientRoot = accountRootFromBytes(
+      decodeBase64Url(vectors.inputs.inheritanceRecipientRootB64u),
+    )
+    const context = createInheritanceRecipientKeyContext(key.recipientAccount, {
+      ownerId: key.ownerId,
+      recipientId: key.recipientId,
+      relationshipId: key.relationshipId,
+      recipientKeyId: key.recipientKeyId,
+      recipientPublicKeyB64u: key.recipientPublicKeyB64u,
+      relationshipEpoch: key.relationshipEpoch,
+      purpose: key.purpose,
+    })
+    const restored = await openInheritanceRecipientPrivateKeyEnvelope(
+      recipientRoot,
+      key.envelope as ProtocolEnvelopeV2,
+      context,
+    )
+    await expect(openInheritanceGrant(
+      key.grant as SealedGrantV2,
+      key.recipientPublicKeyB64u,
+      restored,
+      createInheritanceGrantContext(vectors.account, {
+        recipientId: key.recipientId,
+        recipientKeyId: key.recipientKeyId,
+        objectId: vectors.objectKey.objectId,
+        objectVersion: 4,
+        scopeEpoch: 2,
+        grantEpoch: 8,
+      }),
+    )).resolves.toEqual(decodeBase64Url(vectors.inputs.objectOekB64u))
+    await expect(verifyInheritanceManifestProof(
+      vectors.inheritanceManifestProof.publicKeyB64u,
+      vectors.account,
+      vectors.inheritanceManifestProof.challenge,
+      vectors.inheritanceManifestProof.proof,
+    )).resolves.toBe(true)
+    await expect(verifyInheritanceManifestProof(
+      vectors.inheritanceManifestProof.publicKeyB64u,
+      vectors.account,
+      { ...vectors.inheritanceManifestProof.challenge, grantEpoch: 9 },
+      vectors.inheritanceManifestProof.proof,
+    )).resolves.toBe(false)
+
+    restored.dispose()
+    recipientRoot.dispose()
   })
 })

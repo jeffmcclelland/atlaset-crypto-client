@@ -109,7 +109,106 @@ try {
     } catch {
       wrongEpochDenied = true
     }
+    const inheritanceRecipientAccount = {
+      deploymentId: account.deploymentId,
+      ownerId: '823e4567-e89b-42d3-a456-426614174000',
+      rootEpoch: 7,
+    }
+    const inheritanceRelationship = {
+      ownerId: account.ownerId,
+      recipientId: inheritanceRecipientAccount.ownerId,
+      relationshipId: relationship.relationshipId,
+      recipientKeyId: '923e4567-e89b-42d3-a456-426614174000',
+      relationshipEpoch: 3,
+      purpose: 'inheritance',
+    }
+    const inheritanceRecipientRoot = await release.api.createAccountRoot()
+    const inheritanceRecipient = await release.api.generateRecipientKeypair()
+    const inheritanceRecipientContext = release.api.createInheritanceRecipientKeyContext(
+      inheritanceRecipientAccount,
+      {
+        ...inheritanceRelationship,
+        recipientPublicKeyB64u: inheritanceRecipient.publicKeyB64u,
+      },
+    )
+    const inheritanceRecipientEnvelope = await release.api.wrapInheritanceRecipientPrivateKey(
+      inheritanceRecipientRoot,
+      inheritanceRecipient.privateKey,
+      inheritanceRecipientContext,
+    )
+    inheritanceRecipient.privateKey.dispose()
+    const restoredInheritanceRecipient =
+      await release.api.openInheritanceRecipientPrivateKeyEnvelope(
+        inheritanceRecipientRoot,
+        inheritanceRecipientEnvelope,
+        inheritanceRecipientContext,
+      )
+    const inheritanceGrantContext = release.api.createInheritanceGrantContext(account, {
+      recipientId: inheritanceRecipientAccount.ownerId,
+      recipientKeyId: inheritanceRelationship.recipientKeyId,
+      objectId: 'a23e4567-e89b-42d3-a456-426614174000',
+      objectVersion: 4,
+      scopeEpoch: 2,
+      grantEpoch: 8,
+    })
+    const inheritanceGrant = await release.api.createInheritanceGrant(
+      objectKey,
+      inheritanceRecipient.publicKeyB64u,
+      inheritanceGrantContext,
+    )
+    const reopenedInheritanceOek = await release.api.openInheritanceGrant(
+      inheritanceGrant,
+      inheritanceRecipient.publicKeyB64u,
+      restoredInheritanceRecipient,
+      inheritanceGrantContext,
+    )
+    const manifestChallenge = {
+      manifestDigestB64u: 'CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk',
+      objectId: 'a23e4567-e89b-42d3-a456-426614174000',
+      objectVersion: 4,
+      recipientId: inheritanceRecipientAccount.ownerId,
+      recipientKeyId: inheritanceRelationship.recipientKeyId,
+      recipientPublicKeyB64u: inheritanceRecipient.publicKeyB64u,
+      relationshipId: inheritanceRelationship.relationshipId,
+      relationshipEpoch: inheritanceRelationship.relationshipEpoch,
+      scopeEpoch: 2,
+      grantEpoch: 8,
+      purpose: 'inheritance',
+    }
+    const manifestProof = await release.api.createInheritanceManifestProof(
+      root,
+      account,
+      manifestChallenge,
+    )
+    const manifestVerified = await release.api.verifyInheritanceManifestProof(
+      manifestProof.publicKeyB64u,
+      account,
+      manifestChallenge,
+      manifestProof.proof,
+    )
+    const manifestSubstitutionDenied = !(await release.api.verifyInheritanceManifestProof(
+      manifestProof.publicKeyB64u,
+      account,
+      { ...manifestChallenge, scopeEpoch: 3 },
+      manifestProof.proof,
+    ))
+    let inheritanceWrongEpochDenied = false
+    try {
+      await release.api.openInheritanceRecipientPrivateKeyEnvelope(
+        inheritanceRecipientRoot,
+        inheritanceRecipientEnvelope,
+        release.api.createInheritanceRecipientKeyContext(inheritanceRecipientAccount, {
+          ...inheritanceRelationship,
+          recipientPublicKeyB64u: inheritanceRecipient.publicKeyB64u,
+          relationshipEpoch: 4,
+        }),
+      )
+    } catch {
+      inheritanceWrongEpochDenied = true
+    }
     restoredRecipientKey.dispose()
+    restoredInheritanceRecipient.dispose()
+    inheritanceRecipientRoot.dispose()
     helperRoot.dispose()
     root.dispose()
     const checks = {
@@ -120,6 +219,11 @@ try {
       stableRoot: typeof publicKey === 'string',
       objectKey: JSON.stringify([...objectKey]) === JSON.stringify([...reopenedObjectKey]),
       contactRecipientKey: Object.keys(restoredRecipientKey).length === 0 && wrongEpochDenied,
+      inheritanceRecipientKey:
+        Object.keys(restoredInheritanceRecipient).length === 0 &&
+        inheritanceWrongEpochDenied &&
+        JSON.stringify([...reopenedInheritanceOek]) === JSON.stringify([...objectKey]),
+      inheritanceManifest: manifestVerified && manifestSubstitutionDenied,
     }
     return { ok: Object.values(checks).every(Boolean), reason: JSON.stringify(checks) }
   })
@@ -149,6 +253,8 @@ try {
       'root-bound object-key envelope round-trips in the public artifact',
       'helper-root-bound recipient private-key envelope restores only an opaque handle',
       'recipient private-key envelope rejects stale relationship epoch',
+      'inheritance recipient private-key envelope cold-opens and rejects stale relationship epoch',
+      'inheritance manifest proof verifies and rejects scope substitution',
       'tampered artifact installs no release global',
       'missing artifact installs no release global',
       'artifact performs no secondary network request',
