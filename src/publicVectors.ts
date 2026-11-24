@@ -2,12 +2,20 @@ import { entropyToMnemonic } from '@scure/bip39'
 import { wordlist } from '@scure/bip39/wordlists/english.js'
 import { accountRootFromBytes } from './accountRoot'
 import {
+  ACCOUNT_MIGRATION_CATALOGUE_SCHEMA,
+  ACCOUNT_MIGRATION_PURPOSE,
+  digestMigrationCatalogue,
+  type MigrationCatalogueV1,
+} from './accountMigration'
+import {
   createContactTransferContext,
   createContactRecipientKeyContext,
   createInheritanceGrantContext,
   createInheritanceManifestContext,
   createInheritanceManifestKeyContext,
   createInheritanceRecipientKeyContext,
+  createMigrationRecipientGrantContext,
+  createMigrationSecretContext,
   createObjectKeyContext,
   createOpaqueCredentialContext,
   createPasswordRootContext,
@@ -28,6 +36,7 @@ import {
   CONTACT_TRANSFER_PURPOSE,
   CONTACT_RECIPIENT_KEY_WRAP_PURPOSE,
   INHERITANCE_RECIPIENT_KEY_WRAP_PURPOSE,
+  MIGRATION_SECRET_WRAP_PURPOSE,
   OBJECT_KEY_WRAP_PURPOSE,
   OPAQUE_CANDIDATE_PROFILE,
   PASSWORD_ROOT_WRAP_PURPOSE,
@@ -239,6 +248,93 @@ export async function generateRecoveryV2CandidateVectors() {
     sequence(32, 49),
   )
 
+  const migrationCatalogue = {
+    schema: ACCOUNT_MIGRATION_CATALOGUE_SCHEMA,
+    deploymentId: account.deploymentId,
+    ownerId: account.ownerId,
+    operationId: 'b23e4567-e89b-42d3-a456-426614174000',
+    sourceRootEpoch: 3,
+    targetRootEpoch: account.rootEpoch,
+    purpose: ACCOUNT_MIGRATION_PURPOSE,
+    entries: [{
+      family: 'legacy_system_item',
+      objectId: 'c23e4567-e89b-42d3-a456-426614174000',
+      objectVersion: 1,
+      disposition: 'retire',
+      sourceDigestHex: '11'.repeat(32),
+      sourceBytes: 64,
+      requiresKey: false,
+      keyPresent: true,
+      isBlob: false,
+      blockerCode: null,
+      adapter: { kind: 'retire' },
+    }],
+    sourceManifestDigestHex: 'aa'.repeat(32),
+    digestHex: '',
+  } satisfies MigrationCatalogueV1
+  migrationCatalogue.digestHex = await digestMigrationCatalogue(migrationCatalogue)
+  const migrationBinding = {
+    operationId: migrationCatalogue.operationId,
+    sourceRootEpoch: migrationCatalogue.sourceRootEpoch,
+    targetRootEpoch: migrationCatalogue.targetRootEpoch,
+    manifestDigestHex: migrationCatalogue.digestHex,
+    purpose: ACCOUNT_MIGRATION_PURPOSE,
+  } as const
+  const migrationMetadataContext = createMigrationSecretContext(account, {
+    ...migrationBinding,
+    secretKind: 'metadata-lookup-key',
+    family: 'profile_key',
+    objectId: account.ownerId,
+    objectVersion: 1,
+  })
+  const migrationMetadataWrappingKey = await hkdfSha256(
+    rootBytes,
+    migrationMetadataContext.bytes(),
+    MIGRATION_SECRET_WRAP_PURPOSE,
+  )
+  const migrationMetadataEnvelope = await sealProtocolEnvelopeWithNonce(
+    migrationMetadataWrappingKey,
+    sequence(32, 151),
+    migrationMetadataContext,
+    sequence(24, 173),
+  )
+  const migrationSharingKeypair = await recipientKeypairFromSeed(sequence(32, 57))
+  const migrationSharingContext = createMigrationSecretContext(account, {
+    ...migrationBinding,
+    secretKind: 'sharing-private-key',
+    family: 'sharing_private_key',
+    objectId: account.ownerId,
+    objectVersion: 1,
+    publicKeyB64u: migrationSharingKeypair.publicKeyB64u,
+  })
+  const migrationSharingWrappingKey = await hkdfSha256(
+    rootBytes,
+    migrationSharingContext.bytes(),
+    MIGRATION_SECRET_WRAP_PURPOSE,
+  )
+  const migrationSharingPrivateKey = decodeBase64Url(migrationSharingKeypair.privateKeyB64u, 32)
+  const migrationSharingEnvelope = await sealProtocolEnvelopeWithNonce(
+    migrationSharingWrappingKey,
+    migrationSharingPrivateKey,
+    migrationSharingContext,
+    sequence(24, 197),
+  )
+  const migrationRecipientContext = createMigrationRecipientGrantContext(account, {
+    ...migrationBinding,
+    family: 'content_item',
+    objectId,
+    objectVersion: 4,
+    recipientId: inheritanceRecipientAccount.ownerId,
+    recipientKeyId: '923e4567-e89b-42d3-a456-426614174000',
+    recipientPublicKeyB64u: inheritanceRecipient.publicKeyB64u,
+  })
+  const migrationRecipientGrant = await sealContextBoundGrantWithSeed(
+    objectOek,
+    inheritanceRecipient.publicKeyB64u,
+    migrationRecipientContext,
+    sequence(32, 93),
+  )
+
   const contexts = {
     opaqueCredentialB64u: encodeBase64Url(opaqueContext.bytes()),
     passwordRootB64u: encodeBase64Url(passwordContext.bytes()),
@@ -254,6 +350,9 @@ export async function generateRecoveryV2CandidateVectors() {
     inheritanceManifestB64u: encodeBase64Url(
       createInheritanceManifestContext(account, inheritanceManifestChallenge).bytes(),
     ),
+    migrationMetadataKeyB64u: encodeBase64Url(migrationMetadataContext.bytes()),
+    migrationSharingPrivateKeyB64u: encodeBase64Url(migrationSharingContext.bytes()),
+    migrationRecipientGrantB64u: encodeBase64Url(migrationRecipientContext.bytes()),
   }
 
   root.dispose()
@@ -267,6 +366,9 @@ export async function generateRecoveryV2CandidateVectors() {
   inheritanceRecipientRoot.dispose()
   inheritanceRecipientWrappingKey.fill(0)
   inheritanceRecipientPrivateKeyBytes.fill(0)
+  migrationMetadataWrappingKey.fill(0)
+  migrationSharingWrappingKey.fill(0)
+  migrationSharingPrivateKey.fill(0)
 
   return {
     schema: 'atlaset-recovery-v2-candidate-v1',
@@ -346,6 +448,23 @@ export async function generateRecoveryV2CandidateVectors() {
       publicKeyB64u: inheritanceManifestProof.publicKeyB64u,
       proof: inheritanceManifestProof.proof,
     },
+    migration: {
+      catalogue: migrationCatalogue,
+      binding: migrationBinding,
+      metadataLookupKeyEnvelope: migrationMetadataEnvelope,
+      sharingHierarchy: {
+        publicKeyB64u: migrationSharingKeypair.publicKeyB64u,
+        privateKeyEnvelope: migrationSharingEnvelope,
+      },
+      recipientGrant: {
+        recipientId: inheritanceRecipientAccount.ownerId,
+        recipientKeyId: '923e4567-e89b-42d3-a456-426614174000',
+        recipientPublicKeyB64u: inheritanceRecipient.publicKeyB64u,
+        objectId,
+        objectVersion: 4,
+        sealed: migrationRecipientGrant,
+      },
+    },
     inheritanceGrant: { context: inheritanceContext.kind, sealed: sealedGrant },
     requiredNegativeCases: [
       'unknown-profile',
@@ -360,6 +479,9 @@ export async function generateRecoveryV2CandidateVectors() {
       'contact-recipient-owner-helper-key-epoch-or-purpose-substitution',
       'inheritance-recipient-owner-recipient-key-epoch-or-purpose-substitution',
       'inheritance-manifest-object-recipient-key-scope-grant-relationship-or-root-epoch-substitution',
+      'migration-manifest-operation-source-target-family-object-version-or-purpose-substitution',
+      'migration-missing-extra-duplicate-stale-or-unsupported-catalogue-entry',
+      'migration-raw-root-oek-dek-metadata-key-or-app-local-fallback',
     ],
   } as const
 }

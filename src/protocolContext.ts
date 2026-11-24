@@ -21,6 +21,8 @@ export type ProtocolContextKind =
   | 'recovery-proof'
   | 'inheritance-manifest-key'
   | 'inheritance-manifest'
+  | 'migration-secret'
+  | 'migration-recipient-grant'
   | 'contact-root'
   | 'contact-transfer'
   | 'inheritance-grant'
@@ -419,5 +421,123 @@ export function createInheritanceGrantContext(
     input.objectVersion,
     input.scopeEpoch,
     input.grantEpoch,
+  ])
+}
+
+export interface MigrationBinding {
+  operationId: string
+  sourceRootEpoch: number
+  targetRootEpoch: number
+  manifestDigestHex: string
+  purpose: 'retained-account-hierarchy-rotation'
+}
+
+function assertMigrationBinding(account: AccountContext, binding: MigrationBinding): void {
+  assertCanonicalUuid(binding.operationId, 'operationId')
+  assertSafeEpoch(binding.sourceRootEpoch, 'sourceRootEpoch')
+  assertSafeEpoch(binding.targetRootEpoch, 'targetRootEpoch')
+  if (binding.targetRootEpoch <= binding.sourceRootEpoch || account.rootEpoch !== binding.targetRootEpoch) {
+    throw new Error('Migration target root epoch must advance and match the account context')
+  }
+  if (!/^[0-9a-f]{64}$/.test(binding.manifestDigestHex)) {
+    throw new Error('manifestDigestHex must be a lowercase SHA-256 digest')
+  }
+  if (binding.purpose !== 'retained-account-hierarchy-rotation') {
+    throw new Error('Migration purpose is unsupported')
+  }
+}
+
+interface MigrationSecretContextBase extends MigrationBinding {
+  family: string
+  objectId: string
+  objectVersion: number
+}
+
+export type MigrationSecretContextInput = MigrationSecretContextBase & (
+  | { secretKind: 'metadata-lookup-key'; publicKeyB64u?: never }
+  | { secretKind: 'sharing-private-key'; publicKeyB64u: string }
+)
+
+const migrationSecretKinds = new WeakMap<ProtocolContext<'migration-secret'>, MigrationSecretContextInput['secretKind']>()
+const migrationSecretPublicKeys = new WeakMap<ProtocolContext<'migration-secret'>, string>()
+
+export function createMigrationSecretContext(
+  account: AccountContext,
+  input: MigrationSecretContextInput,
+): ProtocolContext<'migration-secret'> {
+  assertMigrationBinding(account, input)
+  if (!/^[a-z][a-z0-9_]{0,63}$/.test(input.family)) throw new Error('Migration family is invalid')
+  if (typeof input.objectId !== 'string' || input.objectId.length < 1 || input.objectId.length > 256) {
+    throw new Error('Migration objectId is invalid')
+  }
+  assertSafeEpoch(input.objectVersion, 'objectVersion')
+  if (input.secretKind === 'sharing-private-key') {
+    decodeBase64Url(input.publicKeyB64u, 32)
+  }
+  const context = createContext('migration-secret', account, [
+    input.operationId,
+    input.sourceRootEpoch,
+    input.targetRootEpoch,
+    input.manifestDigestHex,
+    input.family,
+    input.objectId,
+    input.objectVersion,
+    input.secretKind,
+    input.secretKind === 'sharing-private-key' ? input.publicKeyB64u : null,
+    input.purpose,
+  ])
+  migrationSecretKinds.set(context, input.secretKind)
+  if (input.secretKind === 'sharing-private-key') {
+    migrationSecretPublicKeys.set(context, input.publicKeyB64u)
+  }
+  return context
+}
+
+export function migrationSecretKind(context: ProtocolContext<'migration-secret'>): MigrationSecretContextInput['secretKind'] {
+  const kind = migrationSecretKinds.get(context)
+  if (!kind) throw new Error('Migration secret context must come from its fixed-schema builder')
+  return kind
+}
+
+export function migrationSecretPublicKey(context: ProtocolContext<'migration-secret'>): string {
+  const publicKey = migrationSecretPublicKeys.get(context)
+  if (!publicKey) throw new Error('Migration sharing-key context has no pinned public key')
+  return publicKey
+}
+
+export interface MigrationRecipientGrantContextInput extends MigrationBinding {
+  family: string
+  objectId: string
+  objectVersion: number
+  recipientId: string
+  recipientKeyId: string
+  recipientPublicKeyB64u: string
+}
+
+export function createMigrationRecipientGrantContext(
+  account: AccountContext,
+  input: MigrationRecipientGrantContextInput,
+): ProtocolContext<'migration-recipient-grant'> {
+  assertMigrationBinding(account, input)
+  if (!/^[a-z][a-z0-9_]{0,63}$/.test(input.family)) throw new Error('Migration family is invalid')
+  if (typeof input.objectId !== 'string' || input.objectId.length < 1 || input.objectId.length > 256) {
+    throw new Error('Migration objectId is invalid')
+  }
+  assertSafeEpoch(input.objectVersion, 'objectVersion')
+  assertCanonicalUuid(input.recipientId, 'recipientId')
+  assertCanonicalUuid(input.recipientKeyId, 'recipientKeyId')
+  decodeBase64Url(input.recipientPublicKeyB64u, 32)
+  return createContext('migration-recipient-grant', account, [
+    input.operationId,
+    input.sourceRootEpoch,
+    input.targetRootEpoch,
+    input.manifestDigestHex,
+    input.family,
+    input.objectId,
+    input.objectVersion,
+    input.recipientId,
+    input.recipientKeyId,
+    input.recipientPublicKeyB64u,
+    input.purpose,
   ])
 }

@@ -66,6 +66,40 @@ try {
     const objectKey = new Uint8Array(32).fill(7)
     const objectEnvelope = await release.api.wrapObjectKey(root, objectKey, objectContext)
     const reopenedObjectKey = await release.api.openObjectKeyEnvelope(root, objectEnvelope, objectContext)
+    const migrationCatalogue = {
+      schema: release.api.ACCOUNT_MIGRATION_CATALOGUE_SCHEMA,
+      deploymentId: account.deploymentId,
+      ownerId: account.ownerId,
+      operationId: 'b23e4567-e89b-42d3-a456-426614174000',
+      sourceRootEpoch: 3,
+      targetRootEpoch: account.rootEpoch,
+      purpose: release.api.ACCOUNT_MIGRATION_PURPOSE,
+      entries: [{
+        family: 'legacy_system_item',
+        objectId: 'c23e4567-e89b-42d3-a456-426614174000',
+        objectVersion: 1,
+        disposition: 'retire',
+        sourceDigestHex: '11'.repeat(32),
+        sourceBytes: 64,
+        requiresKey: false,
+        keyPresent: true,
+        isBlob: false,
+        blockerCode: null,
+        adapter: { kind: 'retire' },
+      }],
+      sourceManifestDigestHex: 'aa'.repeat(32),
+      digestHex: '',
+    }
+    migrationCatalogue.digestHex = await release.api.digestMigrationCatalogue(migrationCatalogue)
+    const legacyMigrationKey = await release.api.deriveLegacyMigrationKey(
+      'synthetic artifact migration password',
+      new Uint8Array(16).fill(7),
+    )
+    const migrated = await release.api.rotateAccountKeyHierarchy(
+      legacyMigrationKey,
+      migrationCatalogue,
+      [],
+    )
     const helperAccount = {
       deploymentId: account.deploymentId,
       ownerId: '423e4567-e89b-42d3-a456-426614174000',
@@ -210,6 +244,8 @@ try {
     restoredInheritanceRecipient.dispose()
     inheritanceRecipientRoot.dispose()
     helperRoot.dispose()
+    migrated.targetRoot.dispose()
+    legacyMigrationKey.dispose()
     root.dispose()
     const checks = {
       schema: release.schemaVersion === 1,
@@ -218,6 +254,10 @@ try {
       opaque: typeof start.registrationRequest === 'string',
       stableRoot: typeof publicKey === 'string',
       objectKey: JSON.stringify([...objectKey]) === JSON.stringify([...reopenedObjectKey]),
+      migration:
+        migrated.catalogueDigestHex === migrationCatalogue.digestHex &&
+        Object.keys(migrated.targetRoot).length === 0 &&
+        !('metadataLookupKey' in migrated),
       contactRecipientKey: Object.keys(restoredRecipientKey).length === 0 && wrongEpochDenied,
       inheritanceRecipientKey:
         Object.keys(restoredInheritanceRecipient).length === 0 &&
@@ -251,6 +291,7 @@ try {
     checks: [
       'SRI-valid self-contained artifact performs OPAQUE and stable-root operations',
       'root-bound object-key envelope round-trips in the public artifact',
+      'migration API returns only an opaque root handle and staged outputs',
       'helper-root-bound recipient private-key envelope restores only an opaque handle',
       'recipient private-key envelope rejects stale relationship epoch',
       'inheritance recipient private-key envelope cold-opens and rejects stale relationship epoch',

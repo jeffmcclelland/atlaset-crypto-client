@@ -5,6 +5,8 @@ import {
   createContactRecipientKeyContext,
   createInheritanceGrantContext,
   createInheritanceRecipientKeyContext,
+  createMigrationRecipientGrantContext,
+  createMigrationSecretContext,
   createObjectKeyContext,
   createPasswordRootContext,
   createWordRootContext,
@@ -16,6 +18,8 @@ import {
   openContactRecipientPrivateKeyEnvelope,
   openInheritanceGrant,
   openInheritanceRecipientPrivateKeyEnvelope,
+  openContextBoundGrant,
+  openMigratedSharingPrivateKeyEnvelope,
   openObjectKeyEnvelope,
   openPasswordEnvelope,
   openRecoveryKit,
@@ -199,5 +203,50 @@ describe('public M1 candidate vectors', () => {
 
     restored.dispose()
     recipientRoot.dispose()
+  })
+
+  it('binds migration-only staged outputs without publishing raw metadata or hierarchy keys', async () => {
+    const migration = vectors.migration
+    expect('metadataLookupKey' in migration).toBe(false)
+    expect('targetRoot' in migration).toBe(false)
+    const targetRoot = accountRootFromBytes(decodeBase64Url(vectors.inputs.rootB64u))
+    const sharingContext = createMigrationSecretContext(vectors.account, {
+      ...migration.binding,
+      secretKind: 'sharing-private-key',
+      family: 'sharing_private_key',
+      objectId: vectors.account.ownerId,
+      objectVersion: 1,
+      publicKeyB64u: migration.sharingHierarchy.publicKeyB64u,
+    })
+    const sharingPrivateKey = await openMigratedSharingPrivateKeyEnvelope(
+      targetRoot,
+      migration.sharingHierarchy.privateKeyEnvelope as ProtocolEnvelopeV2,
+      sharingContext,
+    )
+    expect(Object.keys(sharingPrivateKey)).toEqual([])
+    expect(JSON.stringify(sharingPrivateKey)).toBe('{}')
+
+    const recipientPrivateKey = importRecipientPrivateKey(
+      vectors.inputs.inheritanceRecipientPrivateKeyB64u,
+    )
+    const recipientContext = createMigrationRecipientGrantContext(vectors.account, {
+      ...migration.binding,
+      family: 'content_item',
+      objectId: migration.recipientGrant.objectId,
+      objectVersion: migration.recipientGrant.objectVersion,
+      recipientId: migration.recipientGrant.recipientId,
+      recipientKeyId: migration.recipientGrant.recipientKeyId,
+      recipientPublicKeyB64u: migration.recipientGrant.recipientPublicKeyB64u,
+    })
+    await expect(openContextBoundGrant(
+      migration.recipientGrant.sealed as SealedGrantV2,
+      migration.recipientGrant.recipientPublicKeyB64u,
+      recipientPrivateKey,
+      recipientContext,
+    )).resolves.toEqual(decodeBase64Url(vectors.inputs.objectOekB64u))
+
+    recipientPrivateKey.dispose()
+    sharingPrivateKey.dispose()
+    targetRoot.dispose()
   })
 })

@@ -55,6 +55,9 @@ export declare function generateRecoveryV2CandidateVectors(): Promise<{
         inheritanceGrantB64u: string;
         inheritanceManifestKeyB64u: string;
         inheritanceManifestB64u: string;
+        migrationMetadataKeyB64u: string;
+        migrationSharingPrivateKeyB64u: string;
+        migrationRecipientGrantB64u: string;
     };
     readonly opaque: {
         readonly identifiers: import("./opaqueClient").OpaqueProtocolIdentifiers;
@@ -126,10 +129,58 @@ export declare function generateRecoveryV2CandidateVectors(): Promise<{
         readonly publicKeyB64u: string;
         readonly proof: import("./inheritanceManifestProof").InheritanceManifestProofV2;
     };
+    readonly migration: {
+        readonly catalogue: {
+            schema: "atlaset-account-migration-catalogue-v1";
+            deploymentId: string;
+            ownerId: string;
+            operationId: string;
+            sourceRootEpoch: number;
+            targetRootEpoch: number;
+            purpose: "retained-account-hierarchy-rotation";
+            entries: {
+                family: string;
+                objectId: string;
+                objectVersion: number;
+                disposition: "retire";
+                sourceDigestHex: string;
+                sourceBytes: number;
+                requiresKey: false;
+                keyPresent: true;
+                isBlob: false;
+                blockerCode: null;
+                adapter: {
+                    kind: "retire";
+                };
+            }[];
+            sourceManifestDigestHex: string;
+            digestHex: string;
+        };
+        readonly binding: {
+            readonly operationId: string;
+            readonly sourceRootEpoch: number;
+            readonly targetRootEpoch: number;
+            readonly manifestDigestHex: string;
+            readonly purpose: "retained-account-hierarchy-rotation";
+        };
+        readonly metadataLookupKeyEnvelope: import("./protocolEnvelope").ProtocolEnvelopeV2;
+        readonly sharingHierarchy: {
+            readonly publicKeyB64u: string;
+            readonly privateKeyEnvelope: import("./protocolEnvelope").ProtocolEnvelopeV2;
+        };
+        readonly recipientGrant: {
+            readonly recipientId: string;
+            readonly recipientKeyId: "923e4567-e89b-42d3-a456-426614174000";
+            readonly recipientPublicKeyB64u: string;
+            readonly objectId: "a23e4567-e89b-42d3-a456-426614174000";
+            readonly objectVersion: 4;
+            readonly sealed: import("./inheritanceGrants").SealedGrantV2;
+        };
+    };
     readonly inheritanceGrant: {
         readonly context: "inheritance-grant";
         readonly sealed: import("./inheritanceGrants").SealedGrantV2;
     };
-    readonly requiredNegativeCases: readonly ["unknown-profile", "credential-generation-downgrade", "wrong-purpose-context", "noncanonical-base64url", "malformed-or-extra-envelope-fields", "invalid-bip39-checksum", "invalid-transfer-checksum-or-padding", "recovery-mutation-substitution", "recipient-or-grant-context-substitution", "contact-recipient-owner-helper-key-epoch-or-purpose-substitution", "inheritance-recipient-owner-recipient-key-epoch-or-purpose-substitution", "inheritance-manifest-object-recipient-key-scope-grant-relationship-or-root-epoch-substitution"];
+    readonly requiredNegativeCases: readonly ["unknown-profile", "credential-generation-downgrade", "wrong-purpose-context", "noncanonical-base64url", "malformed-or-extra-envelope-fields", "invalid-bip39-checksum", "invalid-transfer-checksum-or-padding", "recovery-mutation-substitution", "recipient-or-grant-context-substitution", "contact-recipient-owner-helper-key-epoch-or-purpose-substitution", "inheritance-recipient-owner-recipient-key-epoch-or-purpose-substitution", "inheritance-manifest-object-recipient-key-scope-grant-relationship-or-root-epoch-substitution", "migration-manifest-operation-source-target-family-object-version-or-purpose-substitution", "migration-missing-extra-duplicate-stale-or-unsupported-catalogue-entry", "migration-raw-root-oek-dek-metadata-key-or-app-local-fallback"];
 }>;
 //# sourceMappingURL=publicVectors.d.ts.map

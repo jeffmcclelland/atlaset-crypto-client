@@ -1,5 +1,5 @@
 declare const CONTEXT_CONSTRUCTOR: unique symbol;
-export type ProtocolContextKind = 'opaque-credential' | 'password-root' | 'object-key' | 'contact-recipient-key' | 'inheritance-recipient-key' | 'word-root' | 'recovery-proof-key' | 'recovery-proof' | 'inheritance-manifest-key' | 'inheritance-manifest' | 'contact-root' | 'contact-transfer' | 'inheritance-grant';
+export type ProtocolContextKind = 'opaque-credential' | 'password-root' | 'object-key' | 'contact-recipient-key' | 'inheritance-recipient-key' | 'word-root' | 'recovery-proof-key' | 'recovery-proof' | 'inheritance-manifest-key' | 'inheritance-manifest' | 'migration-secret' | 'migration-recipient-grant' | 'contact-root' | 'contact-transfer' | 'inheritance-grant';
 export interface AccountContext {
     deploymentId: string;
     ownerId: string;
@@ -93,5 +93,36 @@ export interface InheritanceGrantContextInput {
     grantEpoch: number;
 }
 export declare function createInheritanceGrantContext(account: AccountContext, input: InheritanceGrantContextInput): ProtocolContext<'inheritance-grant'>;
+export interface MigrationBinding {
+    operationId: string;
+    sourceRootEpoch: number;
+    targetRootEpoch: number;
+    manifestDigestHex: string;
+    purpose: 'retained-account-hierarchy-rotation';
+}
+interface MigrationSecretContextBase extends MigrationBinding {
+    family: string;
+    objectId: string;
+    objectVersion: number;
+}
+export type MigrationSecretContextInput = MigrationSecretContextBase & ({
+    secretKind: 'metadata-lookup-key';
+    publicKeyB64u?: never;
+} | {
+    secretKind: 'sharing-private-key';
+    publicKeyB64u: string;
+});
+export declare function createMigrationSecretContext(account: AccountContext, input: MigrationSecretContextInput): ProtocolContext<'migration-secret'>;
+export declare function migrationSecretKind(context: ProtocolContext<'migration-secret'>): MigrationSecretContextInput['secretKind'];
+export declare function migrationSecretPublicKey(context: ProtocolContext<'migration-secret'>): string;
+export interface MigrationRecipientGrantContextInput extends MigrationBinding {
+    family: string;
+    objectId: string;
+    objectVersion: number;
+    recipientId: string;
+    recipientKeyId: string;
+    recipientPublicKeyB64u: string;
+}
+export declare function createMigrationRecipientGrantContext(account: AccountContext, input: MigrationRecipientGrantContextInput): ProtocolContext<'migration-recipient-grant'>;
 export {};
 //# sourceMappingURL=protocolContext.d.ts.map

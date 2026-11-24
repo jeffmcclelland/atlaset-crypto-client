@@ -1,0 +1,724 @@
+import _sodium from 'libsodium-wrappers-sumo'
+import { createAccountRoot } from './accountRoot'
+import { decryptData, encryptData, type EncryptedEnvelope } from './dataEncryption'
+import { sealContextBoundGrant, type SealedGrantV2 } from './inheritanceGrants'
+import { wrapObjectKey } from './objectKeys'
+import {
+  createMigrationRecipientGrantContext,
+  createMigrationSecretContext,
+  createObjectKeyContext,
+  migrationSecretKind,
+  migrationSecretPublicKey,
+  validateAccountContext,
+  type AccountContext,
+  type MigrationBinding,
+} from './protocolContext'
+import {
+  openProtocolEnvelope,
+  sealProtocolEnvelope,
+  type ProtocolEnvelopeV2,
+} from './protocolEnvelope'
+import {
+  assertExactKeys,
+  canonicalJsonBytes,
+  decodeBase64Url,
+  encodeBase64Url,
+  equalBytes,
+  hkdfSha256,
+  sha256,
+} from './protocolEncoding'
+import { MIGRATION_SECRET_WRAP_PURPOSE } from './protocolProfile'
+import {
+  AccountRootHandle,
+  RecipientPrivateKeyHandle,
+  copyAccountRoot,
+} from './secretHandles'
+
+export const ACCOUNT_MIGRATION_CATALOGUE_SCHEMA = 'atlaset-account-migration-catalogue-v1' as const
+export const ACCOUNT_MIGRATION_PURPOSE = 'retained-account-hierarchy-rotation' as const
+
+const FAMILY = /^[a-z][a-z0-9_]{0,63}$/
+const OBJECT_ID = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,255}$/
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+const SHA256_HEX = /^[0-9a-f]{64}$/
+const ENTRY_SEPARATOR = '\u001f'
+
+type MigrationDisposition = 'rotate' | 'recreate' | 'retire' | 'preserve'
+
+export type MigrationEntryAdapter =
+  | { kind: 'legacy-object' }
+  | { kind: 'legacy-attachment'; parentFamily: string; parentObjectId: string; parentObjectVersion: number }
+  | { kind: 'legacy-metadata-key' }
+  | { kind: 'key-reference'; targetFamily: string; targetObjectId: string; targetObjectVersion: number }
+  | { kind: 'recreate-sharing-public'; groupId: string }
+  | { kind: 'rotate-sharing-private'; groupId: string }
+  | {
+    kind: 'recipient-grant'
+    targetFamily: string
+    targetObjectId: string
+    targetObjectVersion: number
+    recipientId: string
+    recipientKeyId: string
+    recipientPublicKeyB64u: string
+  }
+  | { kind: 'retire' }
+  | { kind: 'preserve' }
+
+export interface MigrationCatalogueEntryV1 {
+  family: string
+  objectId: string
+  objectVersion: number
+  disposition: MigrationDisposition
+  sourceDigestHex: string
+  sourceBytes: number
+  requiresKey: boolean
+  keyPresent: boolean
+  isBlob: boolean
+  blockerCode: string | null
+  adapter: MigrationEntryAdapter
+}
+
+export interface MigrationCatalogueV1 {
+  schema: typeof ACCOUNT_MIGRATION_CATALOGUE_SCHEMA
+  deploymentId: string
+  ownerId: string
+  operationId: string
+  sourceRootEpoch: number
+  targetRootEpoch: number
+  purpose: typeof ACCOUNT_MIGRATION_PURPOSE
+  sourceManifestDigestHex: string
+  entries: MigrationCatalogueEntryV1[]
+  digestHex: string
+}
+
+export interface LegacyObjectMigrationSource {
+  kind: 'legacy-object'
+  family: string
+  objectId: string
+  objectVersion: number
+  sourceDigestHex: string
+  encryptedOek: string
+  payloads: Array<{ slot: string; envelope: EncryptedEnvelope }>
+}
+
+export interface LegacyAttachmentMigrationSource {
+  kind: 'legacy-attachment'
+  family: string
+  objectId: string
+  objectVersion: number
+  sourceDigestHex: string
+  encryptedFileKey: EncryptedEnvelope
+  encryptedFileData: EncryptedEnvelope
+}
+
+export interface LegacyMetadataKeyMigrationSource {
+  kind: 'legacy-metadata-key'
+  family: string
+  objectId: string
+  objectVersion: number
+  sourceDigestHex: string
+  encryptedMetadataLookupKey: string
+}
+
+export type MigrationCatalogueSource =
+  | LegacyObjectMigrationSource
+  | LegacyAttachmentMigrationSource
+  | LegacyMetadataKeyMigrationSource
+
+export interface StagedMigrationCiphertextV1 {
+  v: 1
+  algorithm: 'xsalsa20-poly1305'
+  slot: string
+  envelope: EncryptedEnvelope
+}
+
+export interface StagedMigrationObjectV1 {
+  v: 1
+  family: string
+  objectId: string
+  objectVersion: number
+  sourceDigestHex: string
+  wrappedOek: ProtocolEnvelopeV2
+  ciphertext: StagedMigrationCiphertextV1[]
+  outputDigestHex: string
+}
+
+export interface StagedMigrationAttachmentV1 {
+  v: 1
+  family: string
+  objectId: string
+  objectVersion: number
+  sourceDigestHex: string
+  parentFamily: string
+  parentObjectId: string
+  parentObjectVersion: number
+  encryptedFileKey: StagedMigrationCiphertextV1
+  encryptedFileData: StagedMigrationCiphertextV1
+  outputDigestHex: string
+}
+
+export interface StagedMigrationRecipientGrantV1 {
+  v: 1
+  family: string
+  objectId: string
+  objectVersion: number
+  recipientId: string
+  recipientKeyId: string
+  recipientPublicKeyB64u: string
+  grant: SealedGrantV2
+  outputDigestHex: string
+}
+
+export interface RotatedSharingHierarchyV1 {
+  v: 1
+  groupId: string
+  publicKeyB64u: string
+  privateKeyEnvelope: ProtocolEnvelopeV2
+  outputDigestHex: string
+}
+
+export interface RotatedAccountHierarchyV1 {
+  v: 1
+  targetRoot: AccountRootHandle
+  sourceManifestDigestHex: string
+  catalogueDigestHex: string
+  stagingDigestHex: string
+  stagedObjects: StagedMigrationObjectV1[]
+  stagedAttachments: StagedMigrationAttachmentV1[]
+  recipientGrants: StagedMigrationRecipientGrantV1[]
+  metadataLookupKeyEnvelope: ProtocolEnvelopeV2 | null
+  sharingHierarchy: RotatedSharingHierarchyV1 | null
+}
+
+export interface LegacyMigrationKeyHandle {
+  readonly isDisposed: boolean
+  dispose(): void
+}
+
+class LegacyMigrationKey implements LegacyMigrationKeyHandle {
+  #key: Uint8Array | null
+
+  constructor(key: Uint8Array) {
+    if (key.length !== 32) throw new Error('Legacy migration key must be 32 bytes')
+    this.#key = new Uint8Array(key)
+  }
+
+  get isDisposed(): boolean { return this.#key === null }
+  dispose(): void { this.#key?.fill(0); this.#key = null }
+  copy(): Uint8Array {
+    if (!this.#key) throw new Error('Legacy migration key has been disposed')
+    return new Uint8Array(this.#key)
+  }
+}
+
+function hex(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+function entryKey(entry: Pick<MigrationCatalogueEntryV1, 'family' | 'objectId' | 'objectVersion'>): string {
+  return `${entry.family}${ENTRY_SEPARATOR}${entry.objectId}${ENTRY_SEPARATOR}${entry.objectVersion}`
+}
+
+function assertSafeInteger(value: number, label: string, minimum = 0): void {
+  if (!Number.isSafeInteger(value) || value < minimum) throw new Error(`${label} is invalid`)
+}
+
+function assertRecord(value: unknown, label: string): asserts value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(`${label} must be an object`)
+  }
+}
+
+function assertEncryptedEnvelope(value: EncryptedEnvelope, label: string): void {
+  assertRecord(value, label)
+  assertExactKeys(value, ['algorithm', 'ciphertext', 'nonce'], label)
+  if (value.algorithm !== 'xsalsa20-poly1305'
+    || typeof value.ciphertext !== 'string' || typeof value.nonce !== 'string') {
+    throw new Error(`${label} is unsupported or malformed`)
+  }
+}
+
+function assertAdapter(adapter: MigrationEntryAdapter): void {
+  assertRecord(adapter, 'Migration adapter')
+  switch (adapter.kind) {
+    case 'legacy-object':
+    case 'legacy-metadata-key':
+    case 'retire':
+    case 'preserve':
+      assertExactKeys(adapter, ['kind'], 'Migration adapter')
+      return
+    case 'legacy-attachment':
+      assertExactKeys(adapter, ['kind', 'parentFamily', 'parentObjectId', 'parentObjectVersion'], 'Migration adapter')
+      return
+    case 'key-reference':
+      assertExactKeys(adapter, ['kind', 'targetFamily', 'targetObjectId', 'targetObjectVersion'], 'Migration adapter')
+      return
+    case 'recreate-sharing-public':
+    case 'rotate-sharing-private':
+      assertExactKeys(adapter, ['kind', 'groupId'], 'Migration adapter')
+      return
+    case 'recipient-grant':
+      assertExactKeys(adapter, [
+        'kind', 'targetFamily', 'targetObjectId', 'targetObjectVersion',
+        'recipientId', 'recipientKeyId', 'recipientPublicKeyB64u',
+      ], 'Migration adapter')
+      return
+    default:
+      throw new Error('Migration adapter is unsupported')
+  }
+}
+
+function canonicalAdapter(adapter: MigrationEntryAdapter): readonly unknown[] {
+  switch (adapter.kind) {
+    case 'legacy-object':
+    case 'legacy-metadata-key':
+    case 'retire':
+    case 'preserve': return [adapter.kind]
+    case 'legacy-attachment': return [adapter.kind, adapter.parentFamily, adapter.parentObjectId, adapter.parentObjectVersion]
+    case 'key-reference': return [adapter.kind, adapter.targetFamily, adapter.targetObjectId, adapter.targetObjectVersion]
+    case 'recreate-sharing-public':
+    case 'rotate-sharing-private': return [adapter.kind, adapter.groupId]
+    case 'recipient-grant': return [adapter.kind, adapter.targetFamily, adapter.targetObjectId,
+      adapter.targetObjectVersion, adapter.recipientId, adapter.recipientKeyId, adapter.recipientPublicKeyB64u]
+  }
+}
+
+function canonicalCatalogue(catalogue: Omit<MigrationCatalogueV1, 'digestHex'> | MigrationCatalogueV1): readonly unknown[] {
+  return [
+    catalogue.schema,
+    catalogue.deploymentId,
+    catalogue.ownerId,
+    catalogue.operationId,
+    catalogue.sourceRootEpoch,
+    catalogue.targetRootEpoch,
+    catalogue.purpose,
+    catalogue.sourceManifestDigestHex,
+    catalogue.entries.map((entry) => [entry.family, entry.objectId, entry.objectVersion,
+      entry.disposition, entry.sourceDigestHex, entry.sourceBytes, entry.requiresKey,
+      entry.keyPresent, entry.isBlob, entry.blockerCode, canonicalAdapter(entry.adapter)]),
+  ]
+}
+
+export async function digestMigrationCatalogue(
+  catalogue: Omit<MigrationCatalogueV1, 'digestHex'> | MigrationCatalogueV1,
+): Promise<string> {
+  return hex(await sha256(canonicalJsonBytes(canonicalCatalogue(catalogue))))
+}
+
+function assertEntry(entry: MigrationCatalogueEntryV1): void {
+  assertRecord(entry, 'Migration catalogue entry')
+  assertExactKeys(entry, [
+    'family', 'objectId', 'objectVersion', 'disposition', 'sourceDigestHex',
+    'sourceBytes', 'requiresKey', 'keyPresent', 'isBlob', 'blockerCode', 'adapter',
+  ], 'Migration catalogue entry')
+  if (!FAMILY.test(entry.family)) throw new Error('Migration entry family is invalid')
+  if (typeof entry.objectId !== 'string' || !OBJECT_ID.test(entry.objectId)) {
+    throw new Error('Migration entry objectId is invalid')
+  }
+  assertSafeInteger(entry.objectVersion, 'Migration entry objectVersion', 1)
+  if (!['rotate', 'recreate', 'retire', 'preserve'].includes(entry.disposition)) {
+    throw new Error('Migration entry disposition is unsupported')
+  }
+  if (!SHA256_HEX.test(entry.sourceDigestHex)) throw new Error('Migration source digest is invalid')
+  assertSafeInteger(entry.sourceBytes, 'Migration sourceBytes')
+  if (typeof entry.requiresKey !== 'boolean' || typeof entry.keyPresent !== 'boolean'
+    || typeof entry.isBlob !== 'boolean') {
+    throw new Error('Migration entry flags are invalid')
+  }
+  if (entry.blockerCode !== null || (entry.requiresKey && !entry.keyPresent)) {
+    throw new Error('Migration catalogue contains a blocked or missing-key entry')
+  }
+  const adapter = entry.adapter
+  assertAdapter(adapter)
+  if (adapter.kind === 'legacy-object' && (entry.disposition !== 'rotate' || !entry.requiresKey || entry.isBlob)) {
+    throw new Error('Legacy object adapter does not match its manifest entry')
+  }
+  if (adapter.kind === 'legacy-attachment' && (entry.disposition !== 'rotate' || !entry.requiresKey || !entry.isBlob)) {
+    throw new Error('Legacy attachment adapter does not match its manifest entry')
+  }
+  if (adapter.kind === 'legacy-metadata-key' && (entry.disposition !== 'rotate' || !entry.requiresKey)) {
+    throw new Error('Metadata-key adapter does not match its manifest entry')
+  }
+  if (adapter.kind === 'retire' && entry.disposition !== 'retire') throw new Error('Retire adapter mismatch')
+  if (adapter.kind === 'preserve' && entry.disposition !== 'preserve') throw new Error('Preserve adapter mismatch')
+  if (adapter.kind === 'recreate-sharing-public' && entry.disposition !== 'recreate') {
+    throw new Error('Sharing public-key adapter must recreate authority')
+  }
+  if (adapter.kind === 'rotate-sharing-private' && entry.disposition !== 'rotate') {
+    throw new Error('Sharing private-key adapter must rotate authority')
+  }
+  if (adapter.kind === 'key-reference' && entry.disposition !== 'rotate') {
+    throw new Error('Key reference adapter must rotate authority')
+  }
+  if (adapter.kind === 'recipient-grant' && entry.disposition !== 'recreate') {
+    throw new Error('Recipient-grant adapter must recreate authority')
+  }
+}
+
+async function validateCatalogue(catalogue: MigrationCatalogueV1): Promise<void> {
+  assertRecord(catalogue, 'Account migration catalogue')
+  assertExactKeys(catalogue, [
+    'schema', 'deploymentId', 'ownerId', 'operationId', 'sourceRootEpoch',
+    'targetRootEpoch', 'purpose', 'sourceManifestDigestHex', 'entries', 'digestHex',
+  ], 'Account migration catalogue')
+  if (!catalogue || catalogue.schema !== ACCOUNT_MIGRATION_CATALOGUE_SCHEMA) {
+    throw new Error('Unsupported account migration catalogue')
+  }
+  validateAccountContext({ deploymentId: catalogue.deploymentId, ownerId: catalogue.ownerId,
+    rootEpoch: catalogue.targetRootEpoch })
+  if (!UUID.test(catalogue.operationId)) {
+    throw new Error('Migration operationId is invalid')
+  }
+  assertSafeInteger(catalogue.sourceRootEpoch, 'sourceRootEpoch')
+  assertSafeInteger(catalogue.targetRootEpoch, 'targetRootEpoch', 1)
+  if (catalogue.targetRootEpoch <= catalogue.sourceRootEpoch) throw new Error('Migration target epoch must advance')
+  if (catalogue.purpose !== ACCOUNT_MIGRATION_PURPOSE) throw new Error('Migration purpose is unsupported')
+  if (!SHA256_HEX.test(catalogue.sourceManifestDigestHex)) {
+    throw new Error('Migration source manifest digest is invalid')
+  }
+  if (!Array.isArray(catalogue.entries) || catalogue.entries.length < 1 || catalogue.entries.length > 100_000) {
+    throw new Error('Migration catalogue size is invalid')
+  }
+  let previous = ''
+  const keys = new Set<string>()
+  for (const entry of catalogue.entries) {
+    assertEntry(entry)
+    const key = entryKey(entry)
+    if (keys.has(key)) throw new Error('Migration catalogue contains a duplicate entry')
+    if (previous && key <= previous) throw new Error('Migration catalogue is not canonically ordered')
+    keys.add(key); previous = key
+  }
+  if (!SHA256_HEX.test(catalogue.digestHex)
+    || await digestMigrationCatalogue(catalogue) !== catalogue.digestHex) {
+    throw new Error('Migration catalogue digest does not match')
+  }
+  for (const entry of catalogue.entries) {
+    const adapter = entry.adapter
+    if ('targetFamily' in adapter) {
+      if (!FAMILY.test(adapter.targetFamily) || !OBJECT_ID.test(adapter.targetObjectId)) {
+        throw new Error('Migration adapter target is invalid')
+      }
+      assertSafeInteger(adapter.targetObjectVersion, 'Migration adapter targetObjectVersion', 1)
+    }
+    if (adapter.kind === 'legacy-attachment') {
+      if (!FAMILY.test(adapter.parentFamily) || !OBJECT_ID.test(adapter.parentObjectId)) {
+        throw new Error('Migration attachment parent is invalid')
+      }
+      assertSafeInteger(adapter.parentObjectVersion, 'Migration attachment parentObjectVersion', 1)
+    }
+    if (adapter.kind === 'recreate-sharing-public' || adapter.kind === 'rotate-sharing-private') {
+      if (!UUID.test(adapter.groupId)) throw new Error('Migration sharing groupId is invalid')
+    }
+    if (adapter.kind === 'recipient-grant') {
+      if (!UUID.test(adapter.recipientId) || !UUID.test(adapter.recipientKeyId)) {
+        throw new Error('Migration recipient grant identity is invalid')
+      }
+      decodeBase64Url(adapter.recipientPublicKeyB64u, 32)
+    }
+    if ('targetFamily' in adapter) {
+      const target = `${adapter.targetFamily}${ENTRY_SEPARATOR}${adapter.targetObjectId}${ENTRY_SEPARATOR}${adapter.targetObjectVersion}`
+      if (!keys.has(target)) throw new Error('Migration adapter references an absent object')
+    }
+    if (adapter.kind === 'legacy-attachment') {
+      const target = `${adapter.parentFamily}${ENTRY_SEPARATOR}${adapter.parentObjectId}${ENTRY_SEPARATOR}${adapter.parentObjectVersion}`
+      if (!keys.has(target)) throw new Error('Migration attachment references an absent parent')
+    }
+  }
+  const sharingPublic = catalogue.entries.flatMap((entry) => entry.adapter.kind === 'recreate-sharing-public'
+    ? [{ entry, groupId: entry.adapter.groupId }] : [])
+  const sharingPrivate = catalogue.entries.flatMap((entry) => entry.adapter.kind === 'rotate-sharing-private'
+    ? [{ entry, groupId: entry.adapter.groupId }] : [])
+  if (sharingPublic.length !== sharingPrivate.length || sharingPublic.some((entry) =>
+    !sharingPrivate.some((candidate) => candidate.groupId === entry.groupId))) {
+    throw new Error('Migration sharing hierarchy is incomplete')
+  }
+  if (sharingPublic.length > 1) throw new Error('Multiple migration sharing hierarchies are unsupported')
+}
+
+export async function deriveLegacyMigrationKey(
+  password: string,
+  salt: Uint8Array,
+): Promise<LegacyMigrationKeyHandle> {
+  await _sodium.ready
+  if (typeof password !== 'string' || password.length < 1) throw new Error('Migration password is required')
+  if (!(salt instanceof Uint8Array) || salt.length !== _sodium.crypto_pwhash_SALTBYTES) {
+    throw new Error(`Migration salt must be ${_sodium.crypto_pwhash_SALTBYTES} bytes`)
+  }
+  const passwordBytes = _sodium.from_string(password)
+  const key = _sodium.crypto_pwhash(32, passwordBytes, salt,
+    _sodium.crypto_pwhash_OPSLIMIT_INTERACTIVE, _sodium.crypto_pwhash_MEMLIMIT_INTERACTIVE,
+    _sodium.crypto_pwhash_ALG_DEFAULT)
+  try { return new LegacyMigrationKey(key) } finally { key.fill(0); passwordBytes.fill(0) }
+}
+
+function copyLegacyKey(handle: LegacyMigrationKeyHandle): Uint8Array {
+  if (!(handle instanceof LegacyMigrationKey)) throw new Error('Legacy migration key is not package-owned')
+  return handle.copy()
+}
+
+async function legacyDecryptBytes(key: Uint8Array, encrypted: string): Promise<Uint8Array> {
+  await _sodium.ready
+  let combined: Uint8Array
+  try { combined = _sodium.from_base64(encrypted) } catch { throw new Error('Legacy envelope is invalid') }
+  if (combined.length <= _sodium.crypto_secretbox_NONCEBYTES + _sodium.crypto_secretbox_MACBYTES) {
+    throw new Error('Legacy envelope is invalid')
+  }
+  const nonce = combined.slice(0, _sodium.crypto_secretbox_NONCEBYTES)
+  const ciphertext = combined.slice(_sodium.crypto_secretbox_NONCEBYTES)
+  const opened = _sodium.crypto_secretbox_open_easy(ciphertext, nonce, key)
+  if (!opened) throw new Error('Legacy envelope authentication failed')
+  return opened
+}
+
+function migrationBinding(catalogue: MigrationCatalogueV1): MigrationBinding {
+  return { operationId: catalogue.operationId, sourceRootEpoch: catalogue.sourceRootEpoch,
+    targetRootEpoch: catalogue.targetRootEpoch, manifestDigestHex: catalogue.digestHex,
+    purpose: catalogue.purpose }
+}
+
+async function migrationSecretKey(root: AccountRootHandle, context: ReturnType<typeof createMigrationSecretContext>): Promise<Uint8Array> {
+  const rootBytes = copyAccountRoot(root)
+  try { return await hkdfSha256(rootBytes, context.bytes(), MIGRATION_SECRET_WRAP_PURPOSE) }
+  finally { rootBytes.fill(0) }
+}
+
+export async function openMigratedSharingPrivateKeyEnvelope(
+  root: AccountRootHandle,
+  envelope: ProtocolEnvelopeV2,
+  context: ReturnType<typeof createMigrationSecretContext>,
+): Promise<RecipientPrivateKeyHandle> {
+  if (context.kind !== 'migration-secret') throw new Error('Migration secret context is required')
+  if (migrationSecretKind(context) !== 'sharing-private-key') {
+    throw new Error('Migration sharing-private-key context is required')
+  }
+  const key = await migrationSecretKey(root, context)
+  let bytes: Uint8Array | undefined
+  try {
+    bytes = await openProtocolEnvelope(key, envelope, context)
+    const publicKey = _sodium.crypto_scalarmult_base(bytes)
+    const expectedPublicKey = decodeBase64Url(migrationSecretPublicKey(context), 32)
+    try {
+      if (!equalBytes(publicKey, expectedPublicKey)) {
+        throw new Error('Migrated sharing private key does not match its pinned public key')
+      }
+    } finally {
+      publicKey.fill(0)
+      expectedPublicKey.fill(0)
+    }
+    return new RecipientPrivateKeyHandle(bytes)
+  }
+  finally { key.fill(0); bytes?.fill(0) }
+}
+
+async function outputDigest(value: readonly unknown[]): Promise<string> {
+  return hex(await sha256(canonicalJsonBytes(value)))
+}
+
+function sourceMap(catalogue: MigrationCatalogueV1, sources: MigrationCatalogueSource[]): Map<string, MigrationCatalogueSource> {
+  if (!Array.isArray(sources)) throw new Error('Migration sources must be an array')
+  const result = new Map<string, MigrationCatalogueSource>()
+  for (const source of sources) {
+    assertRecord(source, 'Migration source')
+    const sharedKeys = ['kind', 'family', 'objectId', 'objectVersion', 'sourceDigestHex']
+    if (source.kind === 'legacy-object') {
+      assertExactKeys(source, [...sharedKeys, 'encryptedOek', 'payloads'], 'Migration source')
+      if (typeof source.encryptedOek !== 'string' || !Array.isArray(source.payloads)
+        || source.payloads.length < 1 || source.payloads.length > 256) {
+        throw new Error('Migration object source is malformed')
+      }
+      for (const payload of source.payloads) {
+        assertRecord(payload, 'Migration object payload')
+        assertExactKeys(payload, ['slot', 'envelope'], 'Migration object payload')
+        assertEncryptedEnvelope(payload.envelope, 'Migration object envelope')
+      }
+    } else if (source.kind === 'legacy-attachment') {
+      assertExactKeys(source, [...sharedKeys, 'encryptedFileKey', 'encryptedFileData'], 'Migration source')
+      assertEncryptedEnvelope(source.encryptedFileKey, 'Migration attachment key envelope')
+      assertEncryptedEnvelope(source.encryptedFileData, 'Migration attachment data envelope')
+    } else if (source.kind === 'legacy-metadata-key') {
+      assertExactKeys(source, [...sharedKeys, 'encryptedMetadataLookupKey'], 'Migration source')
+      if (typeof source.encryptedMetadataLookupKey !== 'string') {
+        throw new Error('Migration metadata-key source is malformed')
+      }
+    } else {
+      throw new Error('Migration source adapter is unsupported')
+    }
+    const key = entryKey(source)
+    if (result.has(key)) throw new Error('Migration sources contain a duplicate entry')
+    const entry = catalogue.entries.find((candidate) => entryKey(candidate) === key)
+    if (!entry || entry.adapter.kind !== source.kind || entry.sourceDigestHex !== source.sourceDigestHex) {
+      throw new Error('Migration source does not match the immutable catalogue')
+    }
+    result.set(key, source)
+  }
+  const required = catalogue.entries.filter((entry) =>
+    ['legacy-object', 'legacy-attachment', 'legacy-metadata-key'].includes(entry.adapter.kind))
+  if (result.size !== required.length || required.some((entry) => !result.has(entryKey(entry)))) {
+    throw new Error('Migration sources are incomplete or contain extras')
+  }
+  return result
+}
+
+export async function rotateAccountKeyHierarchy(
+  sourceKeyHandle: LegacyMigrationKeyHandle,
+  catalogue: MigrationCatalogueV1,
+  sources: MigrationCatalogueSource[],
+): Promise<RotatedAccountHierarchyV1> {
+  await _sodium.ready
+  await validateCatalogue(catalogue)
+  const sourcesByEntry = sourceMap(catalogue, sources)
+  const sourceKey = copyLegacyKey(sourceKeyHandle)
+  const targetRoot = await createAccountRoot()
+  const targetAccount: AccountContext = { deploymentId: catalogue.deploymentId,
+    ownerId: catalogue.ownerId, rootEpoch: catalogue.targetRootEpoch }
+  const binding = migrationBinding(catalogue)
+  const targetOeks = new Map<string, Uint8Array>()
+  const stagedObjects: StagedMigrationObjectV1[] = []
+  const stagedAttachments: StagedMigrationAttachmentV1[] = []
+  const recipientGrants: StagedMigrationRecipientGrantV1[] = []
+  let metadataLookupKeyEnvelope: ProtocolEnvelopeV2 | null = null
+  let sharingHierarchy: RotatedSharingHierarchyV1 | null = null
+  try {
+    for (const entry of catalogue.entries) {
+      if (entry.adapter.kind !== 'legacy-object') continue
+      const source = sourcesByEntry.get(entryKey(entry)) as LegacyObjectMigrationSource
+      const oldOek = await legacyDecryptBytes(sourceKey, source.encryptedOek)
+      const newOek = _sodium.randombytes_buf(32)
+      try {
+        if (oldOek.length !== 32) throw new Error('Legacy object key has invalid length')
+        const slots = new Set<string>()
+        const ciphertext: StagedMigrationCiphertextV1[] = []
+        for (const payload of source.payloads) {
+          if (!/^[a-z][a-z0-9_]{0,63}$/.test(payload.slot) || slots.has(payload.slot)) {
+            throw new Error('Migration payload slot is invalid or duplicated')
+          }
+          slots.add(payload.slot)
+          const plaintext = await decryptData(payload.envelope, oldOek)
+          ciphertext.push({ v: 1, algorithm: 'xsalsa20-poly1305', slot: payload.slot,
+            envelope: await encryptData(plaintext, newOek) })
+        }
+        if (ciphertext.length < 1) throw new Error('Migration object has no ciphertext payload')
+        const wrappedOek = await wrapObjectKey(targetRoot, newOek,
+          createObjectKeyContext(targetAccount, entry.objectId))
+        const outputDigestHex = await outputDigest([1, catalogue.digestHex, entry.family, entry.objectId,
+          entry.objectVersion, entry.sourceDigestHex, wrappedOek,
+          ciphertext.map((value) => [value.slot, value.envelope])])
+        stagedObjects.push({ v: 1, family: entry.family, objectId: entry.objectId,
+          objectVersion: entry.objectVersion, sourceDigestHex: entry.sourceDigestHex,
+          wrappedOek, ciphertext, outputDigestHex })
+        targetOeks.set(entryKey(entry), new Uint8Array(newOek))
+      } finally { oldOek.fill(0); newOek.fill(0) }
+    }
+
+    for (const entry of catalogue.entries) {
+      if (entry.adapter.kind !== 'legacy-attachment') continue
+      const source = sourcesByEntry.get(entryKey(entry)) as LegacyAttachmentMigrationSource
+      const parentKey = `${entry.adapter.parentFamily}${ENTRY_SEPARATOR}${entry.adapter.parentObjectId}${ENTRY_SEPARATOR}${entry.adapter.parentObjectVersion}`
+      const parentOek = targetOeks.get(parentKey)
+      if (!parentOek) throw new Error('Migration attachment parent key is unavailable')
+      const parentEntry = catalogue.entries.find((candidate) => entryKey(candidate) === parentKey)!
+      const parentSource = sourcesByEntry.get(parentKey) as LegacyObjectMigrationSource
+      const oldParentOek = await legacyDecryptBytes(sourceKey, parentSource.encryptedOek)
+      const newDek = _sodium.randombytes_buf(32)
+      try {
+        const wrapped = await decryptData(source.encryptedFileKey, oldParentOek) as { dek?: unknown }
+        if (!wrapped || !Array.isArray(wrapped.dek) || wrapped.dek.length !== 32
+          || wrapped.dek.some((value) => !Number.isInteger(value) || value < 0 || value > 255)) {
+          throw new Error('Legacy attachment key payload is invalid')
+        }
+        const oldDek = Uint8Array.from(wrapped.dek)
+        try {
+          const plaintext = await decryptData(source.encryptedFileData, oldDek)
+          const encryptedFileKey: StagedMigrationCiphertextV1 = { v: 1,
+            algorithm: 'xsalsa20-poly1305', slot: 'encrypted_file_key',
+            envelope: await encryptData({ dek: Array.from(newDek) }, parentOek) }
+          const encryptedFileData: StagedMigrationCiphertextV1 = { v: 1,
+            algorithm: 'xsalsa20-poly1305', slot: 'encrypted_file_data',
+            envelope: await encryptData(plaintext, newDek) }
+          const outputDigestHex = await outputDigest([1, catalogue.digestHex, entry.family,
+            entry.objectId, entry.objectVersion, entry.sourceDigestHex, parentEntry.family,
+            parentEntry.objectId, parentEntry.objectVersion, encryptedFileKey, encryptedFileData])
+          stagedAttachments.push({ v: 1, family: entry.family, objectId: entry.objectId,
+            objectVersion: entry.objectVersion, sourceDigestHex: entry.sourceDigestHex,
+            parentFamily: parentEntry.family, parentObjectId: parentEntry.objectId,
+            parentObjectVersion: parentEntry.objectVersion, encryptedFileKey,
+            encryptedFileData, outputDigestHex })
+        } finally { oldDek.fill(0) }
+      } finally { oldParentOek.fill(0); newDek.fill(0) }
+    }
+
+    const metadataEntry = catalogue.entries.find((entry) => entry.adapter.kind === 'legacy-metadata-key')
+    if (metadataEntry) {
+      if (catalogue.entries.filter((entry) => entry.adapter.kind === 'legacy-metadata-key').length !== 1) {
+        throw new Error('Multiple metadata lookup keys are unsupported')
+      }
+      const source = sourcesByEntry.get(entryKey(metadataEntry)) as LegacyMetadataKeyMigrationSource
+      const oldMetadataKey = await legacyDecryptBytes(sourceKey, source.encryptedMetadataLookupKey)
+      const newMetadataKey = _sodium.randombytes_buf(32)
+      const context = createMigrationSecretContext(targetAccount, { ...binding,
+        secretKind: 'metadata-lookup-key', family: metadataEntry.family,
+        objectId: metadataEntry.objectId, objectVersion: metadataEntry.objectVersion })
+      const wrapKey = await migrationSecretKey(targetRoot, context)
+      try {
+        if (oldMetadataKey.length !== 32) throw new Error('Legacy metadata lookup key has invalid length')
+        metadataLookupKeyEnvelope = await sealProtocolEnvelope(wrapKey, newMetadataKey, context)
+      } finally { oldMetadataKey.fill(0); newMetadataKey.fill(0); wrapKey.fill(0) }
+    }
+
+    const sharingPublic = catalogue.entries.find((entry) => entry.adapter.kind === 'recreate-sharing-public')
+    const sharingPrivate = catalogue.entries.find((entry) => entry.adapter.kind === 'rotate-sharing-private')
+    if (sharingPublic && sharingPrivate
+      && sharingPublic.adapter.kind === 'recreate-sharing-public'
+      && sharingPrivate.adapter.kind === 'rotate-sharing-private') {
+      const keypair = _sodium.crypto_box_keypair()
+      const publicKeyB64u = encodeBase64Url(keypair.publicKey)
+      const context = createMigrationSecretContext(targetAccount, { ...binding,
+        secretKind: 'sharing-private-key', family: sharingPrivate.family,
+        objectId: sharingPrivate.objectId, objectVersion: sharingPrivate.objectVersion,
+        publicKeyB64u })
+      const wrapKey = await migrationSecretKey(targetRoot, context)
+      try {
+        const privateKeyEnvelope = await sealProtocolEnvelope(wrapKey, keypair.privateKey, context)
+        sharingHierarchy = { v: 1, groupId: sharingPublic.adapter.groupId, publicKeyB64u,
+          privateKeyEnvelope, outputDigestHex: await outputDigest([1, catalogue.digestHex,
+            sharingPublic.adapter.groupId, publicKeyB64u, privateKeyEnvelope]) }
+      } finally { keypair.privateKey.fill(0); wrapKey.fill(0) }
+    }
+
+    for (const entry of catalogue.entries) {
+      if (entry.adapter.kind !== 'recipient-grant') continue
+      const targetKey = `${entry.adapter.targetFamily}${ENTRY_SEPARATOR}${entry.adapter.targetObjectId}${ENTRY_SEPARATOR}${entry.adapter.targetObjectVersion}`
+      const targetOek = targetOeks.get(targetKey)
+      if (!targetOek) throw new Error('Migration recipient grant target key is unavailable')
+      const context = createMigrationRecipientGrantContext(targetAccount, { ...binding,
+        family: entry.adapter.targetFamily, objectId: entry.adapter.targetObjectId,
+        objectVersion: entry.adapter.targetObjectVersion, recipientId: entry.adapter.recipientId,
+        recipientKeyId: entry.adapter.recipientKeyId,
+        recipientPublicKeyB64u: entry.adapter.recipientPublicKeyB64u })
+      const grant = await sealContextBoundGrant(targetOek, entry.adapter.recipientPublicKeyB64u, context)
+      recipientGrants.push({ v: 1, family: entry.adapter.targetFamily,
+        objectId: entry.adapter.targetObjectId, objectVersion: entry.adapter.targetObjectVersion,
+        recipientId: entry.adapter.recipientId, recipientKeyId: entry.adapter.recipientKeyId,
+        recipientPublicKeyB64u: entry.adapter.recipientPublicKeyB64u, grant,
+        outputDigestHex: await outputDigest([1, catalogue.digestHex, entry.family, entry.objectId,
+          entry.sourceDigestHex, context.kind, grant]) })
+    }
+
+    const stagingDigestHex = await outputDigest([1, catalogue.digestHex,
+      stagedObjects.map((value) => value.outputDigestHex),
+      stagedAttachments.map((value) => value.outputDigestHex),
+      recipientGrants.map((value) => value.outputDigestHex),
+      metadataLookupKeyEnvelope,
+      sharingHierarchy?.outputDigestHex ?? null])
+    return { v: 1, targetRoot, sourceManifestDigestHex: catalogue.sourceManifestDigestHex,
+      catalogueDigestHex: catalogue.digestHex, stagingDigestHex,
+      stagedObjects, stagedAttachments, recipientGrants, metadataLookupKeyEnvelope,
+      sharingHierarchy }
+  } catch (error) {
+    targetRoot.dispose()
+    throw error
+  } finally {
+    sourceKey.fill(0)
+    for (const key of targetOeks.values()) key.fill(0)
+  }
+}

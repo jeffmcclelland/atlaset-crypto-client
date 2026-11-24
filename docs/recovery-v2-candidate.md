@@ -1,7 +1,7 @@
 # Recovery and inheritance v2 crypto candidate
 
-Status: `0.3.0-candidate.2`, implementation complete for M1 verification and
-**requires independent review** before freeze or publication.
+Status: `0.3.0-candidate.2`, including the owner-approved M7 migration extension,
+and **requires independent review** before freeze or publication.
 
 ## Exact OPAQUE candidate
 
@@ -57,6 +57,8 @@ of 32 bytes. Each builder enforces a fixed field count/order:
 | `contact-root` | relationship, helper, helper-key and relationship epoch |
 | `contact-transfer` | contact fields plus request, request epoch, device-key digest and expiry |
 | `inheritance-grant` | recipient, recipient-key, object, object version, scope epoch and grant epoch |
+| `migration-secret` | operation, source/target root epochs, complete catalogue digest, family, object/version, exact secret role, optional pinned sharing public key and migration purpose |
+| `migration-recipient-grant` | operation, source/target root epochs, complete catalogue digest, family, object/version, recipient key ID/public key and migration purpose |
 
 HKDF is SHA-256 with `salt = SHA256(contextBytes)`, 32-byte output and one exact
 UTF-8 purpose label:
@@ -68,6 +70,7 @@ UTF-8 purpose label:
 - `atlaset/word-root-wrap/v2`
 - `atlaset/recovery-proof/v2`
 - `atlaset/inheritance-manifest-proof/v2`
+- `atlaset/migration-secret-wrap/v1`
 - `atlaset/server-root-wrap/v1`
 - `atlaset/contact-transfer/v1`
 
@@ -124,11 +127,36 @@ before useful plaintext is returned.
   context inside the sealed plaintext. Sealed boxes do not authenticate the
   sender; the production owner-signed manifest remains required at integration.
 
+## Migration-only hierarchy rotation
+
+`rotateAccountKeyHierarchy` accepts one canonically ordered, digest-bound
+catalogue and its exact required legacy sources. The catalogue binds the
+server-owned immutable source-manifest digest, deployment, owner, operation,
+source/target root epochs, family, object ID/version, disposition, source
+digest/size, key-presence/blocker state, adapter and the fixed
+`retained-account-hierarchy-rotation` purpose. Missing, extra, duplicate,
+misordered, stale, unsupported or cross-purpose entries fail closed.
+
+The package derives the legacy migration key into an opaque disposable handle,
+opens legacy envelopes locally, generates a fresh account root, OEKs, attachment
+DEKs, metadata lookup key and sharing keypair, and immediately re-encrypts or
+wraps their outputs. It returns only the opaque target-root handle, versioned
+staged ciphertext, root-wrapped OEKs, recipient-sealed grants, wrapped metadata
+and sharing-private-key envelopes, and exact output digests. It exports no raw
+root, OEK, DEK, metadata lookup key, sharing private key or generic derived MEK.
+The Atlaset application must not replace this seam with local legacy crypto.
+
+The target generation remains staged: this operation does not activate it,
+retire the old generation, mutate Supabase, select a KMS, or authorize a real
+account migration. Durable exact-batch coordination and pre-activation current-
+manifest rechecks remain application/server responsibilities.
+
 ## Public vectors and executed boundary
 
 `vectors/recovery-v2-candidate-v1.json` contains synthetic public inputs and
 deterministic expected context, HKDF, XChaCha, BIP39, Ed25519, transfer and sealed-
-box outputs. Its private recipient key and account root are deliberately public
+box outputs, including deterministic migration secret/grant contexts and staged
+envelopes. Its private recipient key and account root are deliberately public
 test data and must never be reused.
 
 The Node suite regenerates the complete vector object and opens every relevant
@@ -145,6 +173,10 @@ and recipient-key-envelope tampering. The inheritance boundary additionally
 rejects recipient-root/owner/recipient/relationship/key/public-key/epoch/purpose
 substitution, envelope tampering and manifest/object/version/scope/grant/root-
 epoch substitution.
+The migration boundary additionally rejects manifest/operation/source/target/
+family/object/version/purpose substitution and incomplete, duplicate, stale or
+unsupported catalogue/source input; browser checks confirm that restored
+sharing authority remains an opaque handle.
 
 ## Explicit limits and next gates
 
@@ -156,7 +188,9 @@ epoch substitution.
 - M3 supplies durable server state, coordinator policy, shared revocation and the
   production private-Broadcast adapter. This package contains no Supabase, email,
   analytics or endpoint code.
-- Contact pairing ceremony, inheritance catalogue completeness, root/key
-  hierarchy rotation and migration orchestration remain M5–M7 application work.
+- Contact pairing ceremony and inheritance catalogue completeness remain
+  application work. M7 durable staging, resume, activation, restore barriers and
+  old-authority retirement remain application/server work; this candidate owns
+  only the secret-bearing rotation boundary.
 - Legacy helpers remain available only through the explicit
   `legacy-migration` subpath and are not approved for new v2 flows.

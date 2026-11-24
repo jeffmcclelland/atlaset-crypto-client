@@ -6,6 +6,8 @@ import {
   createContactRecipientKeyContext,
   createInheritanceGrantContext,
   createInheritanceRecipientKeyContext,
+  createMigrationRecipientGrantContext,
+  createMigrationSecretContext,
   createOpaqueCredentialContext,
   createObjectKeyContext,
   createPasswordEnvelope,
@@ -20,6 +22,8 @@ import {
   openContactRecipientPrivateKeyEnvelope,
   openInheritanceGrant,
   openInheritanceRecipientPrivateKeyEnvelope,
+  openContextBoundGrant,
+  openMigratedSharingPrivateKeyEnvelope,
   openObjectKeyEnvelope,
   openPasswordEnvelope,
   openRecoveryKit,
@@ -253,6 +257,44 @@ async function run() {
     )),
   )
 
+  const migration = vectors.migration
+  const migratedSharingPrivateKey = await openMigratedSharingPrivateKeyEnvelope(
+    passwordRoot,
+    migration.sharingHierarchy.privateKeyEnvelope as ProtocolEnvelopeV2,
+    createMigrationSecretContext(vectors.account, {
+      ...migration.binding,
+      secretKind: 'sharing-private-key',
+      family: 'sharing_private_key',
+      objectId: vectors.account.ownerId,
+      objectVersion: 1,
+      publicKeyB64u: migration.sharingHierarchy.publicKeyB64u,
+    }),
+  )
+  check(
+    'migration sharing key remains an opaque package handle',
+    Object.keys(migratedSharingPrivateKey).length === 0 &&
+      JSON.stringify(migratedSharingPrivateKey) === '{}',
+  )
+  const migratedRecipientOek = await openContextBoundGrant(
+    migration.recipientGrant.sealed as SealedGrantV2,
+    migration.recipientGrant.recipientPublicKeyB64u,
+    restoredInheritanceRecipientKey,
+    createMigrationRecipientGrantContext(vectors.account, {
+      ...migration.binding,
+      family: 'content_item',
+      objectId: migration.recipientGrant.objectId,
+      objectVersion: migration.recipientGrant.objectVersion,
+      recipientId: migration.recipientGrant.recipientId,
+      recipientKeyId: migration.recipientGrant.recipientKeyId,
+      recipientPublicKeyB64u: migration.recipientGrant.recipientPublicKeyB64u,
+    }),
+  )
+  check(
+    'migration staged grant is bound to the exact catalogue and recipient',
+    JSON.stringify([...migratedRecipientOek]) ===
+      JSON.stringify([...decodeBase64Url(vectors.inputs.objectOekB64u)]),
+  )
+
   await opaque.ready
   const password = '  Browser OPAQUE 🔐 vector  '
   const opaqueContext = createOpaqueCredentialContext(vectors.account, 13)
@@ -309,6 +351,7 @@ async function run() {
   restoredRecipientKey.dispose()
   helperRoot.dispose()
   restoredInheritanceRecipientKey.dispose()
+  migratedSharingPrivateKey.dispose()
   inheritanceRecipientRoot.dispose()
   registration.exportKey.dispose()
   login.exportKey.dispose()

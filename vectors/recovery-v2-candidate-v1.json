@@ -57,7 +57,10 @@
     "inheritanceRecipientKeyB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsImluaGVyaXRhbmNlLXJlY2lwaWVudC1rZXkiLCI4MjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLDcsIjEyM2U0NTY3LWU4OWItNDJkMy1hNDU2LTQyNjYxNDE3NDAwMCIsIjgyM2U0NTY3LWU4OWItNDJkMy1hNDU2LTQyNjYxNDE3NDAwMCIsIjMyM2U0NTY3LWU4OWItNDJkMy1hNDU2LTQyNjYxNDE3NDAwMCIsIjkyM2U0NTY3LWU4OWItNDJkMy1hNDU2LTQyNjYxNDE3NDAwMCIsIkhSREdlQjlJZ1N5TmVNclpVVEZIU0NINHJxWjN1c3ByUjczcWN6X2N6MFkiLDMsImluaGVyaXRhbmNlIl0",
     "inheritanceGrantB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsImluaGVyaXRhbmNlLWdyYW50IiwiMTIzZTQ1NjctZTg5Yi00MmQzLWE0NTYtNDI2NjE0MTc0MDAwIiw0LCI4MjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLCI5MjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLCJhMjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLDQsMiw4XQ",
     "inheritanceManifestKeyB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsImluaGVyaXRhbmNlLW1hbmlmZXN0LWtleSIsIjEyM2U0NTY3LWU4OWItNDJkMy1hNDU2LTQyNjYxNDE3NDAwMCIsNCwiaW5oZXJpdGFuY2UiXQ",
-    "inheritanceManifestB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsImluaGVyaXRhbmNlLW1hbmlmZXN0IiwiMTIzZTQ1NjctZTg5Yi00MmQzLWE0NTYtNDI2NjE0MTc0MDAwIiw0LCJDZ29LQ2dvS0Nnb0tDZ29LQ2dvS0Nnb0tDZ29LQ2dvS0Nnb0tDZ29LQ2dvIiwiYTIzZTQ1NjctZTg5Yi00MmQzLWE0NTYtNDI2NjE0MTc0MDAwIiw0LCI4MjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLCI5MjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLCJIUkRHZUI5SWdTeU5lTXJaVVRGSFNDSDRycVozdXNwclI3M3Fjel9jejBZIiwiMzIzZTQ1NjctZTg5Yi00MmQzLWE0NTYtNDI2NjE0MTc0MDAwIiwzLDIsOCwiaW5oZXJpdGFuY2UiXQ"
+    "inheritanceManifestB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsImluaGVyaXRhbmNlLW1hbmlmZXN0IiwiMTIzZTQ1NjctZTg5Yi00MmQzLWE0NTYtNDI2NjE0MTc0MDAwIiw0LCJDZ29LQ2dvS0Nnb0tDZ29LQ2dvS0Nnb0tDZ29LQ2dvS0Nnb0tDZ29LQ2dvIiwiYTIzZTQ1NjctZTg5Yi00MmQzLWE0NTYtNDI2NjE0MTc0MDAwIiw0LCI4MjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLCI5MjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLCJIUkRHZUI5SWdTeU5lTXJaVVRGSFNDSDRycVozdXNwclI3M3Fjel9jejBZIiwiMzIzZTQ1NjctZTg5Yi00MmQzLWE0NTYtNDI2NjE0MTc0MDAwIiwzLDIsOCwiaW5oZXJpdGFuY2UiXQ",
+    "migrationMetadataKeyB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsIm1pZ3JhdGlvbi1zZWNyZXQiLCIxMjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLDQsImIyM2U0NTY3LWU4OWItNDJkMy1hNDU2LTQyNjYxNDE3NDAwMCIsMyw0LCI2MjYzM2MwMWE4NmI5NzdiNzIzOTQ0ODUxMjMwYjhjZTM2ZTVmZjc0NGEwYjMxYzIxYjQ3YTc4ZjFlZDc3YTRkIiwicHJvZmlsZV9rZXkiLCIxMjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLDEsIm1ldGFkYXRhLWxvb2t1cC1rZXkiLG51bGwsInJldGFpbmVkLWFjY291bnQtaGllcmFyY2h5LXJvdGF0aW9uIl0",
+    "migrationSharingPrivateKeyB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsIm1pZ3JhdGlvbi1zZWNyZXQiLCIxMjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLDQsImIyM2U0NTY3LWU4OWItNDJkMy1hNDU2LTQyNjYxNDE3NDAwMCIsMyw0LCI2MjYzM2MwMWE4NmI5NzdiNzIzOTQ0ODUxMjMwYjhjZTM2ZTVmZjc0NGEwYjMxYzIxYjQ3YTc4ZjFlZDc3YTRkIiwic2hhcmluZ19wcml2YXRlX2tleSIsIjEyM2U0NTY3LWU4OWItNDJkMy1hNDU2LTQyNjYxNDE3NDAwMCIsMSwic2hhcmluZy1wcml2YXRlLWtleSIsImxWRXA3TWd3eTlHc1NKT1A2Q2NjRWFPZlh0ZENIeU44Q20yc0tEcWNTa1kiLCJyZXRhaW5lZC1hY2NvdW50LWhpZXJhcmNoeS1yb3RhdGlvbiJd",
+    "migrationRecipientGrantB64u": "WyJhdGxhc2V0IiwyLCJhdGxhc2V0LXZlY3RvciIsIm1pZ3JhdGlvbi1yZWNpcGllbnQtZ3JhbnQiLCIxMjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLDQsImIyM2U0NTY3LWU4OWItNDJkMy1hNDU2LTQyNjYxNDE3NDAwMCIsMyw0LCI2MjYzM2MwMWE4NmI5NzdiNzIzOTQ0ODUxMjMwYjhjZTM2ZTVmZjc0NGEwYjMxYzIxYjQ3YTc4ZjFlZDc3YTRkIiwiY29udGVudF9pdGVtIiwiYTIzZTQ1NjctZTg5Yi00MmQzLWE0NTYtNDI2NjE0MTc0MDAwIiw0LCI4MjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLCI5MjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni00MjY2MTQxNzQwMDAiLCJIUkRHZUI5SWdTeU5lTXJaVVRGSFNDSDRycVozdXNwclI3M3Fjel9jejBZIiwicmV0YWluZWQtYWNjb3VudC1oaWVyYXJjaHktcm90YXRpb24iXQ"
   },
   "opaque": {
     "identifiers": {
@@ -195,6 +198,70 @@
       "signature_b64u": "Fi6kLktobflR3JEryuu1RPN3sRgmQSYxKKHeO08l0_vu7ozjzqOMzGRX4iJqLJ8UFDNX5vXN1mShAD5lbnKYBg"
     }
   },
+  "migration": {
+    "catalogue": {
+      "schema": "atlaset-account-migration-catalogue-v1",
+      "deploymentId": "atlaset-vector",
+      "ownerId": "123e4567-e89b-42d3-a456-426614174000",
+      "operationId": "b23e4567-e89b-42d3-a456-426614174000",
+      "sourceRootEpoch": 3,
+      "targetRootEpoch": 4,
+      "purpose": "retained-account-hierarchy-rotation",
+      "entries": [
+        {
+          "family": "legacy_system_item",
+          "objectId": "c23e4567-e89b-42d3-a456-426614174000",
+          "objectVersion": 1,
+          "disposition": "retire",
+          "sourceDigestHex": "1111111111111111111111111111111111111111111111111111111111111111",
+          "sourceBytes": 64,
+          "requiresKey": false,
+          "keyPresent": true,
+          "isBlob": false,
+          "blockerCode": null,
+          "adapter": {
+            "kind": "retire"
+          }
+        }
+      ],
+      "sourceManifestDigestHex": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "digestHex": "62633c01a86b977b723944851230b8ce36e5ff744a0b31c21b47a78f1ed77a4d"
+    },
+    "binding": {
+      "operationId": "b23e4567-e89b-42d3-a456-426614174000",
+      "sourceRootEpoch": 3,
+      "targetRootEpoch": 4,
+      "manifestDigestHex": "62633c01a86b977b723944851230b8ce36e5ff744a0b31c21b47a78f1ed77a4d",
+      "purpose": "retained-account-hierarchy-rotation"
+    },
+    "metadataLookupKeyEnvelope": {
+      "v": 2,
+      "alg": "xchacha20poly1305-ietf",
+      "nonce_b64u": "ra6vsLGys7S1tre4ubq7vL2-v8DBwsPE",
+      "ciphertext_b64u": "30Ni90YKdYjlELycVGYhvXkfr0MnF_CJVaS1E67mfSTiy4nOTwL7i_SR4sPcceu9"
+    },
+    "sharingHierarchy": {
+      "publicKeyB64u": "lVEp7Mgwy9GsSJOP6CccEaOfXtdCHyN8Cm2sKDqcSkY",
+      "privateKeyEnvelope": {
+        "v": 2,
+        "alg": "xchacha20poly1305-ietf",
+        "nonce_b64u": "xcbHyMnKy8zNzs_Q0dLT1NXW19jZ2tvc",
+        "ciphertext_b64u": "kzJfYVH36lDd7OcPWIbK-RQiPV7ErDXmJcYYiZ7uI0tMD-xSL6c16F5qvtbcEij1"
+      }
+    },
+    "recipientGrant": {
+      "recipientId": "823e4567-e89b-42d3-a456-426614174000",
+      "recipientKeyId": "923e4567-e89b-42d3-a456-426614174000",
+      "recipientPublicKeyB64u": "HRDGeB9IgSyNeMrZUTFHSCH4rqZ3usprR73qcz_cz0Y",
+      "objectId": "a23e4567-e89b-42d3-a456-426614174000",
+      "objectVersion": 4,
+      "sealed": {
+        "v": 2,
+        "alg": "x25519-xsalsa20poly1305-sealedbox",
+        "ciphertext_b64u": "Zoq4MMTqhu11b4bZThXdxwLjmxtwyZJ02jkloEWXTCj__-TowTYgdTf0cbDhfdxsP7Bcsb4f64ElfwFwgywLpelLo-kpUpQQUr4u8Gvvi9xrrozbSKEUX3ZLUvPZPSnzJecMj8QMVg45zzFJjz1SFxAgaK9JrLorn2z45McSbrTl4jOjbQXlxKKgRMZ5YTUiKKl799K5j3UD3hAMmd-gqcwUPxpnnrfOLAjOWXc0E6XJvfYazjaPABZkkXXNhkORPXkA0YxzAFUDf4NS9yI8aB2jMiQxs9s2mFKI4NKiMe96kQb09L3E1WJbZEBfeM5sMjx47up0UL7jk7FSJrInLo2W9Nt1PjwoXeihw7WqiUhJjGh2y5OuMRxmDLSOOSWRcud7Zs-JCIhL9CUf9NxEOHY6tPPRn-SlPysjEUySdBJU3ItaSpODe9ce_rTxv_qSL-Gy6p9YVicQ2ro-JZslctX3OwAT1kE3jsdZO-Kf0pM35YE9rDeIuD_MveBvB0EkVcW52MLTDItUHovH8jl_IqEDPC8YWSkdasAXCus1ajMO8mykaAYW5v4k-l-Y97RiB5LLxw5sWffhRJ8mVEJmxZJMfXSae-ZI9BA3vF5IGbZ-TN3WLJ5d3FXg8M-zPf3KoMCfcXdxIeQwW_qnFhj2iiQOLBgRYxdGTYnxGAeM2JgSgPXttOst7mab5DGAO9JDrF-Yq-T1P8Z0dV4clNeRFBvpvKVX5nF0oZBy7g_oFtf6yE_76KoyTA-iQWghHdUARrYHEiscZzszz9Acwj2eY8A7Zhh7PJL7EwBdfXK0O5kjHPA2KXZBgg4ApklaD0_qQaiGSdbgzyPOc8SOKk7JN7avh4odDTFQidnKjnE6gZoDWwdLFmmZbd2WJE2YHqmNFi5HO10Fbi6fxcpH3geauVlQ9BsiqUo"
+      }
+    }
+  },
   "inheritanceGrant": {
     "context": "inheritance-grant",
     "sealed": {
@@ -215,6 +282,9 @@
     "recipient-or-grant-context-substitution",
     "contact-recipient-owner-helper-key-epoch-or-purpose-substitution",
     "inheritance-recipient-owner-recipient-key-epoch-or-purpose-substitution",
-    "inheritance-manifest-object-recipient-key-scope-grant-relationship-or-root-epoch-substitution"
+    "inheritance-manifest-object-recipient-key-scope-grant-relationship-or-root-epoch-substitution",
+    "migration-manifest-operation-source-target-family-object-version-or-purpose-substitution",
+    "migration-missing-extra-duplicate-stale-or-unsupported-catalogue-entry",
+    "migration-raw-root-oek-dek-metadata-key-or-app-local-fallback"
   ]
 }

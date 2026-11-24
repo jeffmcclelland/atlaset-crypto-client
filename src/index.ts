@@ -19,6 +19,10 @@ export {
   createInheritanceGrantContext,
   createInheritanceManifestKeyContext,
   createInheritanceManifestContext,
+  createMigrationSecretContext,
+  createMigrationRecipientGrantContext,
+  migrationSecretKind,
+  migrationSecretPublicKey,
   type ProtocolContextKind,
   type AccountContext,
   type RecoveryProofChallenge,
@@ -28,6 +32,9 @@ export {
   type ContactTransferContextInput,
   type InheritanceGrantContextInput,
   type InheritanceManifestChallenge,
+  type MigrationBinding,
+  type MigrationSecretContextInput,
+  type MigrationRecipientGrantContextInput,
 } from './protocolContext'
 
 export {
@@ -68,6 +75,29 @@ export {
 } from './accountRoot'
 
 export { wrapObjectKey, openObjectKeyEnvelope } from './objectKeys'
+
+export {
+  ACCOUNT_MIGRATION_CATALOGUE_SCHEMA,
+  ACCOUNT_MIGRATION_PURPOSE,
+  deriveLegacyMigrationKey,
+  digestMigrationCatalogue,
+  rotateAccountKeyHierarchy,
+  openMigratedSharingPrivateKeyEnvelope,
+  type LegacyMigrationKeyHandle,
+  type MigrationEntryAdapter,
+  type MigrationCatalogueEntryV1,
+  type MigrationCatalogueV1,
+  type MigrationCatalogueSource,
+  type LegacyObjectMigrationSource,
+  type LegacyAttachmentMigrationSource,
+  type LegacyMetadataKeyMigrationSource,
+  type StagedMigrationCiphertextV1,
+  type StagedMigrationObjectV1,
+  type StagedMigrationAttachmentV1,
+  type StagedMigrationRecipientGrantV1,
+  type RotatedSharingHierarchyV1,
+  type RotatedAccountHierarchyV1,
+} from './accountMigration'
 
 export {
   wrapContactRecipientPrivateKey,

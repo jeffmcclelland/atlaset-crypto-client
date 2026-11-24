@@ -21,10 +21,14 @@ The package root now exposes the v2 contract:
 - 128-bit Crockford transfer codes with a domain-separated 20-bit checksum;
 - complementary recovery-contact packets and context-bound X25519 sealed grants;
 - helper-AccountRoot-bound recipient private-key envelopes that restore only an
-  opaque key handle and reject relationship/key/epoch/purpose substitution.
+  opaque key handle and reject relationship/key/epoch/purpose substitution;
 - inheritance-recipient-AccountRoot-bound private-key envelopes and separately
   domain-derived owner manifest proofs, each bound to the exact inheritance
-  relationship, recipient key, epochs, object scope and purpose.
+  relationship, recipient key, epochs, object scope and purpose; and
+- a migration-only complete-catalogue hierarchy rotation operation that keeps
+  legacy and fresh keys package-internal and returns only an opaque target-root
+  handle plus versioned staged ciphertext, wrapped OEKs, rebuilt grants and
+  digests.
 
 Secret handles serialize as empty objects and expose only `dispose` and
 `isDisposed`. They reduce accidental leakage; they are not an enclave or a
@@ -44,7 +48,9 @@ longer package-root exports. Explicit migration code may import them only from:
 import { deriveMEKFromPassword } from 'atlaset-crypto-client/legacy-migration'
 ```
 
-New recovery or inheritance code must never use that subpath.
+New recovery or inheritance code must never use that subpath. Atlaset's M7
+migration path must call `rotateAccountKeyHierarchy`; it must not import these
+raw helpers or implement an app-local fallback.
 
 ## Verification
 
@@ -64,7 +70,7 @@ npm audit
 check regenerates the same vectors in Chromium and performs a real Serenity
 registration/login/export-key/root-open flow plus root-bound object-key,
 recovery-contact and inheritance-recipient envelopes and the inheritance
-manifest proof.
+manifest proof, plus the migration-only opaque-handle and staged-grant boundary.
 
 Package publication, an SRI/self-contained browser artifact, app integration and
 production operation are separate milestones. Independent cryptographic review

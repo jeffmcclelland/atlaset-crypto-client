@@ -36,6 +36,7 @@ export declare const INHERITANCE_RECIPIENT_KEY_WRAP_PURPOSE: "atlaset/inheritanc
 export declare const WORD_ROOT_WRAP_PURPOSE: "atlaset/word-root-wrap/v2";
 export declare const RECOVERY_PROOF_PURPOSE: "atlaset/recovery-proof/v2";
 export declare const INHERITANCE_MANIFEST_PROOF_PURPOSE: "atlaset/inheritance-manifest-proof/v2";
+export declare const MIGRATION_SECRET_WRAP_PURPOSE: "atlaset/migration-secret-wrap/v1";
 export declare const SERVER_ROOT_WRAP_PURPOSE: "atlaset/server-root-wrap/v1";
 export declare const CONTACT_TRANSFER_PURPOSE: "atlaset/contact-transfer/v1";
 //# sourceMappingURL=protocolProfile.d.ts.map

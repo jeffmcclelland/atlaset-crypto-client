@@ -1,0 +1,165 @@
+import { type EncryptedEnvelope } from './dataEncryption';
+import { type SealedGrantV2 } from './inheritanceGrants';
+import { createMigrationSecretContext } from './protocolContext';
+import { type ProtocolEnvelopeV2 } from './protocolEnvelope';
+import { AccountRootHandle, RecipientPrivateKeyHandle } from './secretHandles';
+export declare const ACCOUNT_MIGRATION_CATALOGUE_SCHEMA: "atlaset-account-migration-catalogue-v1";
+export declare const ACCOUNT_MIGRATION_PURPOSE: "retained-account-hierarchy-rotation";
+type MigrationDisposition = 'rotate' | 'recreate' | 'retire' | 'preserve';
+export type MigrationEntryAdapter = {
+    kind: 'legacy-object';
+} | {
+    kind: 'legacy-attachment';
+    parentFamily: string;
+    parentObjectId: string;
+    parentObjectVersion: number;
+} | {
+    kind: 'legacy-metadata-key';
+} | {
+    kind: 'key-reference';
+    targetFamily: string;
+    targetObjectId: string;
+    targetObjectVersion: number;
+} | {
+    kind: 'recreate-sharing-public';
+    groupId: string;
+} | {
+    kind: 'rotate-sharing-private';
+    groupId: string;
+} | {
+    kind: 'recipient-grant';
+    targetFamily: string;
+    targetObjectId: string;
+    targetObjectVersion: number;
+    recipientId: string;
+    recipientKeyId: string;
+    recipientPublicKeyB64u: string;
+} | {
+    kind: 'retire';
+} | {
+    kind: 'preserve';
+};
+export interface MigrationCatalogueEntryV1 {
+    family: string;
+    objectId: string;
+    objectVersion: number;
+    disposition: MigrationDisposition;
+    sourceDigestHex: string;
+    sourceBytes: number;
+    requiresKey: boolean;
+    keyPresent: boolean;
+    isBlob: boolean;
+    blockerCode: string | null;
+    adapter: MigrationEntryAdapter;
+}
+export interface MigrationCatalogueV1 {
+    schema: typeof ACCOUNT_MIGRATION_CATALOGUE_SCHEMA;
+    deploymentId: string;
+    ownerId: string;
+    operationId: string;
+    sourceRootEpoch: number;
+    targetRootEpoch: number;
+    purpose: typeof ACCOUNT_MIGRATION_PURPOSE;
+    sourceManifestDigestHex: string;
+    entries: MigrationCatalogueEntryV1[];
+    digestHex: string;
+}
+export interface LegacyObjectMigrationSource {
+    kind: 'legacy-object';
+    family: string;
+    objectId: string;
+    objectVersion: number;
+    sourceDigestHex: string;
+    encryptedOek: string;
+    payloads: Array<{
+        slot: string;
+        envelope: EncryptedEnvelope;
+    }>;
+}
+export interface LegacyAttachmentMigrationSource {
+    kind: 'legacy-attachment';
+    family: string;
+    objectId: string;
+    objectVersion: number;
+    sourceDigestHex: string;
+    encryptedFileKey: EncryptedEnvelope;
+    encryptedFileData: EncryptedEnvelope;
+}
+export interface LegacyMetadataKeyMigrationSource {
+    kind: 'legacy-metadata-key';
+    family: string;
+    objectId: string;
+    objectVersion: number;
+    sourceDigestHex: string;
+    encryptedMetadataLookupKey: string;
+}
+export type MigrationCatalogueSource = LegacyObjectMigrationSource | LegacyAttachmentMigrationSource | LegacyMetadataKeyMigrationSource;
+export interface StagedMigrationCiphertextV1 {
+    v: 1;
+    algorithm: 'xsalsa20-poly1305';
+    slot: string;
+    envelope: EncryptedEnvelope;
+}
+export interface StagedMigrationObjectV1 {
+    v: 1;
+    family: string;
+    objectId: string;
+    objectVersion: number;
+    sourceDigestHex: string;
+    wrappedOek: ProtocolEnvelopeV2;
+    ciphertext: StagedMigrationCiphertextV1[];
+    outputDigestHex: string;
+}
+export interface StagedMigrationAttachmentV1 {
+    v: 1;
+    family: string;
+    objectId: string;
+    objectVersion: number;
+    sourceDigestHex: string;
+    parentFamily: string;
+    parentObjectId: string;
+    parentObjectVersion: number;
+    encryptedFileKey: StagedMigrationCiphertextV1;
+    encryptedFileData: StagedMigrationCiphertextV1;
+    outputDigestHex: string;
+}
+export interface StagedMigrationRecipientGrantV1 {
+    v: 1;
+    family: string;
+    objectId: string;
+    objectVersion: number;
+    recipientId: string;
+    recipientKeyId: string;
+    recipientPublicKeyB64u: string;
+    grant: SealedGrantV2;
+    outputDigestHex: string;
+}
+export interface RotatedSharingHierarchyV1 {
+    v: 1;
+    groupId: string;
+    publicKeyB64u: string;
+    privateKeyEnvelope: ProtocolEnvelopeV2;
+    outputDigestHex: string;
+}
+export interface RotatedAccountHierarchyV1 {
+    v: 1;
+    targetRoot: AccountRootHandle;
+    sourceManifestDigestHex: string;
+    catalogueDigestHex: string;
+    stagingDigestHex: string;
+    stagedObjects: StagedMigrationObjectV1[];
+    stagedAttachments: StagedMigrationAttachmentV1[];
+    recipientGrants: StagedMigrationRecipientGrantV1[];
+    metadataLookupKeyEnvelope: ProtocolEnvelopeV2 | null;
+    sharingHierarchy: RotatedSharingHierarchyV1 | null;
+}
+export interface LegacyMigrationKeyHandle {
+    readonly isDisposed: boolean;
+    dispose(): void;
+}
+export declare function digestMigrationCatalogue(catalogue: Omit<MigrationCatalogueV1, 'digestHex'> | MigrationCatalogueV1): Promise<string>;
+export declare function deriveLegacyMigrationKey(password: string, salt: Uint8Array): Promise<LegacyMigrationKeyHandle>;
+export declare function openMigratedSharingPrivateKeyEnvelope(root: AccountRootHandle, envelope: ProtocolEnvelopeV2, context: ReturnType<typeof createMigrationSecretContext>): Promise<RecipientPrivateKeyHandle>;
+export declare function rotateAccountKeyHierarchy(sourceKeyHandle: LegacyMigrationKeyHandle, catalogue: MigrationCatalogueV1, sources: MigrationCatalogueSource[]): Promise<RotatedAccountHierarchyV1>;
+export {};
+//# sourceMappingURL=accountMigration.d.ts.map

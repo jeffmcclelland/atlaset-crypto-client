@@ -27,6 +27,7 @@ declare module 'libsodium-wrappers-sumo' {
   const crypto_pwhash_OPSLIMIT_INTERACTIVE: number
   const crypto_pwhash_MEMLIMIT_INTERACTIVE: number
   const crypto_pwhash_ALG_DEFAULT: number
+  const crypto_pwhash_SALTBYTES: number
   
   // Secret box (symmetric encryption)
   function crypto_secretbox_keygen(): Uint8Array
@@ -34,6 +35,7 @@ declare module 'libsodium-wrappers-sumo' {
   function crypto_secretbox_open_easy(ciphertext: Uint8Array, nonce: Uint8Array, key: Uint8Array): Uint8Array
   const crypto_secretbox_NONCEBYTES: number
   const crypto_secretbox_KEYBYTES: number
+  const crypto_secretbox_MACBYTES: number
   
   // AEAD (authenticated encryption)
   function crypto_aead_xchacha20poly1305_ietf_encrypt(
@@ -106,11 +108,13 @@ declare module 'libsodium-wrappers-sumo' {
     crypto_pwhash_OPSLIMIT_INTERACTIVE: number
     crypto_pwhash_MEMLIMIT_INTERACTIVE: number
     crypto_pwhash_ALG_DEFAULT: number
+    crypto_pwhash_SALTBYTES: number
     crypto_secretbox_keygen: typeof crypto_secretbox_keygen
     crypto_secretbox_easy: typeof crypto_secretbox_easy
     crypto_secretbox_open_easy: typeof crypto_secretbox_open_easy
     crypto_secretbox_NONCEBYTES: number
     crypto_secretbox_KEYBYTES: number
+    crypto_secretbox_MACBYTES: number
     crypto_aead_xchacha20poly1305_ietf_encrypt: typeof crypto_aead_xchacha20poly1305_ietf_encrypt
     crypto_aead_xchacha20poly1305_ietf_decrypt: typeof crypto_aead_xchacha20poly1305_ietf_decrypt
     crypto_aead_xchacha20poly1305_ietf_NPUBBYTES: number
