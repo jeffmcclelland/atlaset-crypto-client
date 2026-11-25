@@ -4,7 +4,7 @@ import { basename, resolve } from 'node:path'
 
 export const BROWSER_RELEASE_SCHEMA_VERSION = 1
 export const BROWSER_RELEASE_GLOBAL = '__ATLASSET_CRYPTO_RELEASE__'
-export const PROTOCOL_SOURCE_COMMIT = 'f5feab7dce4dcd4d4a1590f5fa989161a313f74a'
+export const PROTOCOL_SOURCE_COMMIT = 'ddb81f64b95fe3de855711024689bdb2532d0d43'
 export const OPAQUE_PROFILE_ID = 'atlaset-opaque-v2-serenity-1.1.0-ristretto255-sha512-argon2id-m65536-t3-p4'
 
 export function digest(algorithm, value, encoding = 'hex') {
