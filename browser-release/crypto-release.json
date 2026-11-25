@@ -8,8 +8,8 @@
   "protocol": {
     "version": 2,
     "opaqueProfileId": "atlaset-opaque-v2-serenity-1.1.0-ristretto255-sha512-argon2id-m65536-t3-p4",
-    "sourceCommit": "f5feab7dce4dcd4d4a1590f5fa989161a313f74a",
-    "buildSourceCommit": "c524fb73bc5859cab1ee62bbec562c7629933b77"
+    "sourceCommit": "ddb81f64b95fe3de855711024689bdb2532d0d43",
+    "buildSourceCommit": "9ebaf4dfe39bacdb6ade4b868655cebe99255cb6"
   },
   "artifact": {
     "file": "atlaset-crypto.8c9a14e11fbfe98a08b6e7f1a2bfe6f33aceffaa300c95c6a3dfa531db187209.js",
