@@ -106,6 +106,9 @@ interface MigrationSecretContextBase extends MigrationBinding {
     objectVersion: number;
 }
 export type MigrationSecretContextInput = MigrationSecretContextBase & ({
+    secretKind: 'target-root';
+    publicKeyB64u?: never;
+} | {
     secretKind: 'metadata-lookup-key';
     publicKeyB64u?: never;
 } | {

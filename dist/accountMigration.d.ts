@@ -144,6 +144,7 @@ export interface RotatedSharingHierarchyV1 {
 export interface RotatedAccountHierarchyV1 {
     v: 1;
     targetRoot: AccountRootHandle;
+    targetRootEnvelope: ProtocolEnvelopeV2;
     sourceManifestDigestHex: string;
     catalogueDigestHex: string;
     stagingDigestHex: string;
@@ -160,6 +161,7 @@ export interface LegacyMigrationKeyHandle {
 export declare function digestMigrationCatalogue(catalogue: Omit<MigrationCatalogueV1, 'digestHex'> | MigrationCatalogueV1): Promise<string>;
 export declare function deriveLegacyMigrationKey(password: string, salt: Uint8Array): Promise<LegacyMigrationKeyHandle>;
 export declare function openMigratedSharingPrivateKeyEnvelope(root: AccountRootHandle, envelope: ProtocolEnvelopeV2, context: ReturnType<typeof createMigrationSecretContext>): Promise<RecipientPrivateKeyHandle>;
+export declare function openMigratedAccountRootEnvelope(sourceKeyHandle: LegacyMigrationKeyHandle, envelope: ProtocolEnvelopeV2, catalogue: MigrationCatalogueV1): Promise<AccountRootHandle>;
 export declare function rotateAccountKeyHierarchy(sourceKeyHandle: LegacyMigrationKeyHandle, catalogue: MigrationCatalogueV1, sources: MigrationCatalogueSource[]): Promise<RotatedAccountHierarchyV1>;
 export {};
 //# sourceMappingURL=accountMigration.d.ts.map

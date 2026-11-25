@@ -180,6 +180,7 @@ export interface RotatedSharingHierarchyV1 {
 export interface RotatedAccountHierarchyV1 {
   v: 1
   targetRoot: AccountRootHandle
+  targetRootEnvelope: ProtocolEnvelopeV2
   sourceManifestDigestHex: string
   catalogueDigestHex: string
   stagingDigestHex: string
@@ -510,6 +511,31 @@ export async function openMigratedSharingPrivateKeyEnvelope(
   finally { key.fill(0); bytes?.fill(0) }
 }
 
+function targetRootContext(catalogue: MigrationCatalogueV1): ReturnType<typeof createMigrationSecretContext> {
+  const account = { deploymentId: catalogue.deploymentId, ownerId: catalogue.ownerId,
+    rootEpoch: catalogue.targetRootEpoch }
+  return createMigrationSecretContext(account, { ...migrationBinding(catalogue),
+    secretKind: 'target-root', family: 'account_root', objectId: catalogue.ownerId,
+    objectVersion: catalogue.targetRootEpoch })
+}
+
+export async function openMigratedAccountRootEnvelope(
+  sourceKeyHandle: LegacyMigrationKeyHandle,
+  envelope: ProtocolEnvelopeV2,
+  catalogue: MigrationCatalogueV1,
+): Promise<AccountRootHandle> {
+  await validateCatalogue(catalogue)
+  const sourceKey = copyLegacyKey(sourceKeyHandle)
+  let rootBytes: Uint8Array | undefined
+  try {
+    rootBytes = await openProtocolEnvelope(sourceKey, envelope, targetRootContext(catalogue))
+    return new AccountRootHandle(rootBytes)
+  } finally {
+    sourceKey.fill(0)
+    rootBytes?.fill(0)
+  }
+}
+
 async function outputDigest(value: readonly unknown[]): Promise<string> {
   return hex(await sha256(canonicalJsonBytes(value)))
 }
@@ -704,13 +730,20 @@ export async function rotateAccountKeyHierarchy(
           entry.sourceDigestHex, context.kind, grant]) })
     }
 
-    const stagingDigestHex = await outputDigest([1, catalogue.digestHex,
+    const targetRootBytes = copyAccountRoot(targetRoot)
+    let targetRootEnvelope: ProtocolEnvelopeV2
+    try {
+      targetRootEnvelope = await sealProtocolEnvelope(sourceKey, targetRootBytes,
+        targetRootContext(catalogue))
+    } finally { targetRootBytes.fill(0) }
+    const stagingDigestHex = await outputDigest([1, catalogue.digestHex, targetRootEnvelope,
       stagedObjects.map((value) => value.outputDigestHex),
       stagedAttachments.map((value) => value.outputDigestHex),
       recipientGrants.map((value) => value.outputDigestHex),
       metadataLookupKeyEnvelope,
       sharingHierarchy?.outputDigestHex ?? null])
-    return { v: 1, targetRoot, sourceManifestDigestHex: catalogue.sourceManifestDigestHex,
+    return { v: 1, targetRoot, targetRootEnvelope,
+      sourceManifestDigestHex: catalogue.sourceManifestDigestHex,
       catalogueDigestHex: catalogue.digestHex, stagingDigestHex,
       stagedObjects, stagedAttachments, recipientGrants, metadataLookupKeyEnvelope,
       sharingHierarchy }

@@ -27,8 +27,8 @@ The package root now exposes the v2 contract:
   relationship, recipient key, epochs, object scope and purpose; and
 - a migration-only complete-catalogue hierarchy rotation operation that keeps
   legacy and fresh keys package-internal and returns only an opaque target-root
-  handle plus versioned staged ciphertext, wrapped OEKs, rebuilt grants and
-  digests.
+  handle plus an operation-bound encrypted target-root envelope, versioned
+  staged ciphertext, wrapped OEKs, rebuilt grants and digests.
 
 Secret handles serialize as empty objects and expose only `dispose` and
 `isDisposed`. They reduce accidental leakage; they are not an enclave or a

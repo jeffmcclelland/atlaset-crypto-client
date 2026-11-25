@@ -82,6 +82,7 @@ export {
   deriveLegacyMigrationKey,
   digestMigrationCatalogue,
   rotateAccountKeyHierarchy,
+  openMigratedAccountRootEnvelope,
   openMigratedSharingPrivateKeyEnvelope,
   type LegacyMigrationKeyHandle,
   type MigrationEntryAdapter,

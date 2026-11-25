@@ -140,11 +140,14 @@ misordered, stale, unsupported or cross-purpose entries fail closed.
 The package derives the legacy migration key into an opaque disposable handle,
 opens legacy envelopes locally, generates a fresh account root, OEKs, attachment
 DEKs, metadata lookup key and sharing keypair, and immediately re-encrypts or
-wraps their outputs. It returns only the opaque target-root handle, versioned
-staged ciphertext, root-wrapped OEKs, recipient-sealed grants, wrapped metadata
-and sharing-private-key envelopes, and exact output digests. It exports no raw
-root, OEK, DEK, metadata lookup key, sharing private key or generic derived MEK.
-The Atlaset application must not replace this seam with local legacy crypto.
+wraps their outputs. It returns only the opaque target-root handle, an exact-
+operation-bound target-root envelope encrypted under the opaque legacy handle,
+versioned staged ciphertext, root-wrapped OEKs, recipient-sealed grants, wrapped
+metadata and sharing-private-key envelopes, and exact output digests.
+`openMigratedAccountRootEnvelope` restores that envelope only to another opaque
+root handle after revalidating the complete catalogue. It exports no raw root,
+OEK, DEK, metadata lookup key, sharing private key or generic derived MEK. The
+Atlaset application must not replace this seam with local legacy crypto.
 
 The target generation remains staged: this operation does not activate it,
 retire the old generation, mutate Supabase, select a KMS, or authorize a real

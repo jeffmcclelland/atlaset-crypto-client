@@ -10,6 +10,7 @@ import {
   digestMigrationCatalogue,
   generateRecipientKeypair,
   openContextBoundGrant,
+  openMigratedAccountRootEnvelope,
   openMigratedSharingPrivateKeyEnvelope,
   openObjectKeyEnvelope,
   rotateAccountKeyHierarchy,
@@ -187,6 +188,7 @@ describe('account hierarchy migration boundary', () => {
     expect(result.recipientGrants).toHaveLength(1)
     expect(result.metadataLookupKeyEnvelope).not.toBeNull()
     expect(result.sharingHierarchy).not.toBeNull()
+    expect(result.targetRootEnvelope.v).toBe(2)
     expect(Object.keys(result.targetRoot)).toEqual([])
     expect(JSON.stringify(result.targetRoot)).toBe('{}')
     expect('metadataLookupKey' in result).toBe(false)
@@ -198,6 +200,25 @@ describe('account hierarchy migration boundary', () => {
       createObjectKeyContext({ deploymentId: value.catalogue.deploymentId, ownerId,
         rootEpoch: value.catalogue.targetRootEpoch }, objectId),
     )
+    const restoredRoot = await openMigratedAccountRootEnvelope(
+      value.sourceKey,
+      result.targetRootEnvelope,
+      value.catalogue,
+    )
+    const restoredOek = await openObjectKeyEnvelope(
+      restoredRoot,
+      result.stagedObjects[0].wrappedOek,
+      createObjectKeyContext({ deploymentId: value.catalogue.deploymentId, ownerId,
+        rootEpoch: value.catalogue.targetRootEpoch }, objectId),
+    )
+    expect(restoredOek).toEqual(newOek)
+    const wrongSourceKey = await deriveLegacyMigrationKey('wrong retained-account password', sequence(16, 7))
+    await expect(openMigratedAccountRootEnvelope(
+      wrongSourceKey,
+      result.targetRootEnvelope,
+      value.catalogue,
+    )).rejects.toThrow('authentication failed')
+    wrongSourceKey.dispose()
     await expect(decryptData(stagedObject.ciphertext[0].envelope, newOek)).resolves.toEqual(value.oldContent)
     const stagedAttachment = result.stagedAttachments[0]
     const wrappedDek = await decryptData(stagedAttachment.encryptedFileKey.envelope, newOek) as { dek: number[] }
@@ -238,7 +259,9 @@ describe('account hierarchy migration boundary', () => {
     expect(JSON.stringify(sharingPrivateKey)).toBe('{}')
 
     newOek.fill(0)
+    restoredOek.fill(0)
     newDek.fill(0)
+    restoredRoot.dispose()
     sharingPrivateKey.dispose()
     value.recipient.privateKey.dispose()
     result.targetRoot.dispose()
