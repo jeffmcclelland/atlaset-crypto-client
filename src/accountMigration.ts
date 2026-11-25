@@ -1,8 +1,12 @@
 import _sodium from 'libsodium-wrappers-sumo'
 import { createAccountRoot } from './accountRoot'
 import { decryptData, encryptData, type EncryptedEnvelope } from './dataEncryption'
-import { sealContextBoundGrant, type SealedGrantV2 } from './inheritanceGrants'
-import { wrapObjectKey } from './objectKeys'
+import {
+  SEALED_GRANT_ALGORITHM,
+  sealContextBoundGrant,
+  type SealedGrantV2,
+} from './inheritanceGrants'
+import { openObjectKeyEnvelope, wrapObjectKey } from './objectKeys'
 import {
   createMigrationRecipientGrantContext,
   createMigrationSecretContext,
@@ -42,6 +46,7 @@ const OBJECT_ID = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,255}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const SHA256_HEX = /^[0-9a-f]{64}$/
 const ENTRY_SEPARATOR = '\u001f'
+const SEALED_BOX_OVERHEAD_BYTES = 48
 
 type MigrationDisposition = 'rotate' | 'recreate' | 'retire' | 'preserve'
 
@@ -189,6 +194,33 @@ export interface RotatedAccountHierarchyV1 {
   recipientGrants: StagedMigrationRecipientGrantV1[]
   metadataLookupKeyEnvelope: ProtocolEnvelopeV2 | null
   sharingHierarchy: RotatedSharingHierarchyV1 | null
+}
+
+export interface StagedAccountHierarchyV1 {
+  v: 1
+  targetRootEnvelope: ProtocolEnvelopeV2
+  sourceManifestDigestHex: string
+  catalogueDigestHex: string
+  stagingDigestHex: string
+  stagedObjects: StagedMigrationObjectV1[]
+  stagedAttachments: StagedMigrationAttachmentV1[]
+  recipientGrants: StagedMigrationRecipientGrantV1[]
+  metadataLookupKeyEnvelope: ProtocolEnvelopeV2 | null
+  sharingHierarchy: RotatedSharingHierarchyV1 | null
+}
+
+export interface ReconciledAccountHierarchyV1 {
+  v: 1
+  targetRoot: AccountRootHandle
+  sourceManifestDigestHex: string
+  catalogueDigestHex: string
+  stagingDigestHex: string
+  targetRootEpoch: number
+  stagedObjectCount: number
+  stagedAttachmentCount: number
+  recipientGrantCount: number
+  metadataLookupKeyPresent: boolean
+  sharingHierarchyPresent: boolean
 }
 
 export interface LegacyMigrationKeyHandle {
@@ -538,6 +570,273 @@ export async function openMigratedAccountRootEnvelope(
 
 async function outputDigest(value: readonly unknown[]): Promise<string> {
   return hex(await sha256(canonicalJsonBytes(value)))
+}
+
+function assertStagedCiphertext(
+  value: StagedMigrationCiphertextV1,
+  label: string,
+): void {
+  assertRecord(value, label)
+  assertExactKeys(value, ['v', 'algorithm', 'slot', 'envelope'], label)
+  if (value.v !== 1 || value.algorithm !== 'xsalsa20-poly1305'
+    || typeof value.slot !== 'string' || !FAMILY.test(value.slot)) {
+    throw new Error(`${label} is unsupported or malformed`)
+  }
+  assertEncryptedEnvelope(value.envelope, `${label} envelope`)
+}
+
+function assertCanonicalOutputOrder(
+  previous: string,
+  value: Pick<MigrationCatalogueEntryV1, 'family' | 'objectId' | 'objectVersion'>,
+  label: string,
+): string {
+  const key = entryKey(value)
+  if (previous && key <= previous) throw new Error(`${label} is duplicated or not canonically ordered`)
+  return key
+}
+
+export async function reconcileStagedAccountKeyHierarchy(
+  sourceKeyHandle: LegacyMigrationKeyHandle,
+  catalogue: MigrationCatalogueV1,
+  staged: StagedAccountHierarchyV1,
+): Promise<ReconciledAccountHierarchyV1> {
+  await _sodium.ready
+  await validateCatalogue(catalogue)
+  assertRecord(staged, 'Staged account hierarchy')
+  assertExactKeys(staged, [
+    'v', 'targetRootEnvelope', 'sourceManifestDigestHex', 'catalogueDigestHex',
+    'stagingDigestHex', 'stagedObjects', 'stagedAttachments', 'recipientGrants',
+    'metadataLookupKeyEnvelope', 'sharingHierarchy',
+  ], 'Staged account hierarchy')
+  if (staged.v !== 1
+    || staged.sourceManifestDigestHex !== catalogue.sourceManifestDigestHex
+    || staged.catalogueDigestHex !== catalogue.digestHex
+    || !SHA256_HEX.test(staged.stagingDigestHex)
+    || !Array.isArray(staged.stagedObjects)
+    || !Array.isArray(staged.stagedAttachments)
+    || !Array.isArray(staged.recipientGrants)) {
+    throw new Error('Staged account hierarchy does not match its catalogue')
+  }
+
+  const expectedObjects = catalogue.entries.filter((entry) => entry.adapter.kind === 'legacy-object')
+  const expectedAttachments = catalogue.entries.filter((entry) => entry.adapter.kind === 'legacy-attachment')
+  const expectedGrants = catalogue.entries.filter((entry) => entry.adapter.kind === 'recipient-grant')
+  const metadataEntries = catalogue.entries.filter((entry) => entry.adapter.kind === 'legacy-metadata-key')
+  const sharingPublicEntries = catalogue.entries.filter((entry) => entry.adapter.kind === 'recreate-sharing-public')
+  const sharingPrivateEntries = catalogue.entries.filter((entry) => entry.adapter.kind === 'rotate-sharing-private')
+  if (staged.stagedObjects.length !== expectedObjects.length
+    || staged.stagedAttachments.length !== expectedAttachments.length
+    || staged.recipientGrants.length !== expectedGrants.length
+    || (staged.metadataLookupKeyEnvelope !== null) !== (metadataEntries.length === 1)
+    || (staged.sharingHierarchy !== null) !== (sharingPublicEntries.length === 1)) {
+    throw new Error('Staged account hierarchy is incomplete or contains extras')
+  }
+
+  const targetRoot = await openMigratedAccountRootEnvelope(
+    sourceKeyHandle,
+    staged.targetRootEnvelope,
+    catalogue,
+  )
+  const targetAccount: AccountContext = { deploymentId: catalogue.deploymentId,
+    ownerId: catalogue.ownerId, rootEpoch: catalogue.targetRootEpoch }
+  const binding = migrationBinding(catalogue)
+  const targetOeks = new Map<string, Uint8Array>()
+  try {
+    let previous = ''
+    for (const value of staged.stagedObjects) {
+      assertRecord(value, 'Staged migration object')
+      assertExactKeys(value, [
+        'v', 'family', 'objectId', 'objectVersion', 'sourceDigestHex',
+        'wrappedOek', 'ciphertext', 'outputDigestHex',
+      ], 'Staged migration object')
+      if (value.v !== 1 || typeof value.family !== 'string' || typeof value.objectId !== 'string'
+        || !Number.isSafeInteger(value.objectVersion) || typeof value.sourceDigestHex !== 'string'
+        || typeof value.outputDigestHex !== 'string' || !Array.isArray(value.ciphertext)
+        || value.ciphertext.length < 1 || value.ciphertext.length > 256) {
+        throw new Error('Staged migration object is malformed')
+      }
+      previous = assertCanonicalOutputOrder(previous, value, 'Staged migration objects')
+      const expected = expectedObjects.find((entry) => entryKey(entry) === entryKey(value))
+      if (!expected || value.sourceDigestHex !== expected.sourceDigestHex) {
+        throw new Error('Staged migration object does not match its catalogue')
+      }
+      const oek = await openObjectKeyEnvelope(targetRoot, value.wrappedOek,
+        createObjectKeyContext(targetAccount, value.objectId))
+      try {
+        const slots = new Set<string>()
+        for (const cipher of value.ciphertext) {
+          assertStagedCiphertext(cipher, 'Staged migration ciphertext')
+          if (slots.has(cipher.slot)) throw new Error('Staged migration ciphertext slot is duplicated')
+          slots.add(cipher.slot)
+          await decryptData(cipher.envelope, oek)
+        }
+        const digest = await outputDigest([1, catalogue.digestHex, value.family, value.objectId,
+          value.objectVersion, value.sourceDigestHex, value.wrappedOek,
+          value.ciphertext.map((cipher) => [cipher.slot, cipher.envelope])])
+        if (value.outputDigestHex !== digest) throw new Error('Staged migration object digest does not match')
+        targetOeks.set(entryKey(value), new Uint8Array(oek))
+      } finally { oek.fill(0) }
+    }
+
+    previous = ''
+    for (const value of staged.stagedAttachments) {
+      assertRecord(value, 'Staged migration attachment')
+      assertExactKeys(value, [
+        'v', 'family', 'objectId', 'objectVersion', 'sourceDigestHex', 'parentFamily',
+        'parentObjectId', 'parentObjectVersion', 'encryptedFileKey', 'encryptedFileData',
+        'outputDigestHex',
+      ], 'Staged migration attachment')
+      if (value.v !== 1 || typeof value.family !== 'string' || typeof value.objectId !== 'string'
+        || !Number.isSafeInteger(value.objectVersion) || typeof value.sourceDigestHex !== 'string'
+        || typeof value.parentFamily !== 'string' || typeof value.parentObjectId !== 'string'
+        || !Number.isSafeInteger(value.parentObjectVersion) || typeof value.outputDigestHex !== 'string') {
+        throw new Error('Staged migration attachment is malformed')
+      }
+      previous = assertCanonicalOutputOrder(previous, value, 'Staged migration attachments')
+      const expected = expectedAttachments.find((entry) => entryKey(entry) === entryKey(value))
+      if (!expected || expected.adapter.kind !== 'legacy-attachment'
+        || value.sourceDigestHex !== expected.sourceDigestHex
+        || value.parentFamily !== expected.adapter.parentFamily
+        || value.parentObjectId !== expected.adapter.parentObjectId
+        || value.parentObjectVersion !== expected.adapter.parentObjectVersion) {
+        throw new Error('Staged migration attachment does not match its catalogue')
+      }
+      assertStagedCiphertext(value.encryptedFileKey, 'Staged migration file-key ciphertext')
+      assertStagedCiphertext(value.encryptedFileData, 'Staged migration file-data ciphertext')
+      if (value.encryptedFileKey.slot !== 'encrypted_file_key'
+        || value.encryptedFileData.slot !== 'encrypted_file_data') {
+        throw new Error('Staged migration attachment slots are invalid')
+      }
+      const parentKey = `${value.parentFamily}${ENTRY_SEPARATOR}${value.parentObjectId}${ENTRY_SEPARATOR}${value.parentObjectVersion}`
+      const parentOek = targetOeks.get(parentKey)
+      if (!parentOek) throw new Error('Staged migration attachment parent key is unavailable')
+      const wrapped = await decryptData(value.encryptedFileKey.envelope, parentOek) as { dek?: unknown }
+      if (!wrapped || typeof wrapped !== 'object' || Array.isArray(wrapped)
+        || Object.keys(wrapped).length !== 1 || !Array.isArray(wrapped.dek) || wrapped.dek.length !== 32
+        || wrapped.dek.some((item) => !Number.isInteger(item) || item < 0 || item > 255)) {
+        throw new Error('Staged migration attachment key payload is invalid')
+      }
+      const dek = Uint8Array.from(wrapped.dek)
+      try { await decryptData(value.encryptedFileData.envelope, dek) } finally { dek.fill(0) }
+      const digest = await outputDigest([1, catalogue.digestHex, value.family, value.objectId,
+        value.objectVersion, value.sourceDigestHex, value.parentFamily, value.parentObjectId,
+        value.parentObjectVersion, value.encryptedFileKey, value.encryptedFileData])
+      if (value.outputDigestHex !== digest) throw new Error('Staged migration attachment digest does not match')
+    }
+
+    if (staged.metadataLookupKeyEnvelope) {
+      const entry = metadataEntries[0]
+      const context = createMigrationSecretContext(targetAccount, { ...binding,
+        secretKind: 'metadata-lookup-key', family: entry.family,
+        objectId: entry.objectId, objectVersion: entry.objectVersion })
+      const key = await migrationSecretKey(targetRoot, context)
+      let metadataKey: Uint8Array | undefined
+      try {
+        metadataKey = await openProtocolEnvelope(key, staged.metadataLookupKeyEnvelope, context)
+        if (metadataKey.length !== 32) throw new Error('Staged metadata lookup key has invalid length')
+      } finally { key.fill(0); metadataKey?.fill(0) }
+    }
+
+    if (staged.sharingHierarchy) {
+      const value = staged.sharingHierarchy
+      assertRecord(value, 'Staged sharing hierarchy')
+      assertExactKeys(value, [
+        'v', 'groupId', 'publicKeyB64u', 'privateKeyEnvelope', 'outputDigestHex',
+      ], 'Staged sharing hierarchy')
+      const publicEntry = sharingPublicEntries[0]
+      const privateEntry = sharingPrivateEntries[0]
+      if (value.v !== 1 || publicEntry.adapter.kind !== 'recreate-sharing-public'
+        || privateEntry.adapter.kind !== 'rotate-sharing-private'
+        || value.groupId !== publicEntry.adapter.groupId
+        || value.groupId !== privateEntry.adapter.groupId
+        || typeof value.publicKeyB64u !== 'string' || typeof value.outputDigestHex !== 'string') {
+        throw new Error('Staged sharing hierarchy does not match its catalogue')
+      }
+      decodeBase64Url(value.publicKeyB64u, 32)
+      const digest = await outputDigest([1, catalogue.digestHex, value.groupId,
+        value.publicKeyB64u, value.privateKeyEnvelope])
+      if (value.outputDigestHex !== digest) throw new Error('Staged sharing hierarchy digest does not match')
+      const context = createMigrationSecretContext(targetAccount, { ...binding,
+        secretKind: 'sharing-private-key', family: privateEntry.family,
+        objectId: privateEntry.objectId, objectVersion: privateEntry.objectVersion,
+        publicKeyB64u: value.publicKeyB64u })
+      const privateKey = await openMigratedSharingPrivateKeyEnvelope(
+        targetRoot,
+        value.privateKeyEnvelope,
+        context,
+      )
+      privateKey.dispose()
+    }
+
+    const unusedGrantEntries = new Set(expectedGrants)
+    for (const value of staged.recipientGrants) {
+      assertRecord(value, 'Staged migration recipient grant')
+      assertExactKeys(value, [
+        'v', 'family', 'objectId', 'objectVersion', 'recipientId', 'recipientKeyId',
+        'recipientPublicKeyB64u', 'grant', 'outputDigestHex',
+      ], 'Staged migration recipient grant')
+      if (value.v !== 1 || typeof value.family !== 'string' || typeof value.objectId !== 'string'
+        || !Number.isSafeInteger(value.objectVersion) || typeof value.recipientId !== 'string'
+        || typeof value.recipientKeyId !== 'string' || typeof value.recipientPublicKeyB64u !== 'string'
+        || typeof value.outputDigestHex !== 'string') {
+        throw new Error('Staged migration recipient grant is malformed')
+      }
+      assertRecord(value.grant, 'Staged migration sealed grant')
+      assertExactKeys(value.grant, ['v', 'alg', 'ciphertext_b64u'], 'Staged migration sealed grant')
+      if (value.grant.v !== 2 || value.grant.alg !== SEALED_GRANT_ALGORITHM
+        || typeof value.grant.ciphertext_b64u !== 'string') {
+        throw new Error('Staged migration sealed grant is unsupported')
+      }
+      decodeBase64Url(value.recipientPublicKeyB64u, 32)
+      const sealed = decodeBase64Url(value.grant.ciphertext_b64u)
+      if (sealed.length <= SEALED_BOX_OVERHEAD_BYTES || sealed.length > 65_536) {
+        throw new Error('Staged migration sealed grant has invalid length')
+      }
+      const matches: MigrationCatalogueEntryV1[] = []
+      for (const entry of unusedGrantEntries) {
+        if (entry.adapter.kind !== 'recipient-grant'
+          || entry.adapter.targetFamily !== value.family
+          || entry.adapter.targetObjectId !== value.objectId
+          || entry.adapter.targetObjectVersion !== value.objectVersion
+          || entry.adapter.recipientId !== value.recipientId
+          || entry.adapter.recipientKeyId !== value.recipientKeyId
+          || entry.adapter.recipientPublicKeyB64u !== value.recipientPublicKeyB64u) continue
+        const context = createMigrationRecipientGrantContext(targetAccount, { ...binding,
+          family: value.family, objectId: value.objectId, objectVersion: value.objectVersion,
+          recipientId: value.recipientId, recipientKeyId: value.recipientKeyId,
+          recipientPublicKeyB64u: value.recipientPublicKeyB64u })
+        const digest = await outputDigest([1, catalogue.digestHex, entry.family, entry.objectId,
+          entry.sourceDigestHex, context.kind, value.grant])
+        if (digest === value.outputDigestHex) matches.push(entry)
+      }
+      if (matches.length !== 1) throw new Error('Staged migration recipient grant does not match its catalogue')
+      unusedGrantEntries.delete(matches[0])
+    }
+    if (unusedGrantEntries.size !== 0) throw new Error('Staged migration recipient grants are incomplete')
+
+    const stagingDigestHex = await outputDigest([1, catalogue.digestHex, staged.targetRootEnvelope,
+      staged.stagedObjects.map((value) => value.outputDigestHex),
+      staged.stagedAttachments.map((value) => value.outputDigestHex),
+      staged.recipientGrants.map((value) => value.outputDigestHex),
+      staged.metadataLookupKeyEnvelope,
+      staged.sharingHierarchy?.outputDigestHex ?? null])
+    if (stagingDigestHex !== staged.stagingDigestHex) {
+      throw new Error('Staged account hierarchy digest does not match')
+    }
+    return { v: 1, targetRoot, sourceManifestDigestHex: staged.sourceManifestDigestHex,
+      catalogueDigestHex: staged.catalogueDigestHex, stagingDigestHex,
+      targetRootEpoch: catalogue.targetRootEpoch,
+      stagedObjectCount: staged.stagedObjects.length,
+      stagedAttachmentCount: staged.stagedAttachments.length,
+      recipientGrantCount: staged.recipientGrants.length,
+      metadataLookupKeyPresent: staged.metadataLookupKeyEnvelope !== null,
+      sharingHierarchyPresent: staged.sharingHierarchy !== null }
+  } catch (error) {
+    targetRoot.dispose()
+    throw error
+  } finally {
+    for (const key of targetOeks.values()) key.fill(0)
+  }
 }
 
 function sourceMap(catalogue: MigrationCatalogueV1, sources: MigrationCatalogueSource[]): Map<string, MigrationCatalogueSource> {

@@ -105,6 +105,22 @@ try {
       migrated.targetRootEnvelope,
       migrationCatalogue,
     )
+    const reconciledMigration = await release.api.reconcileStagedAccountKeyHierarchy(
+      legacyMigrationKey,
+      migrationCatalogue,
+      {
+        v: 1,
+        targetRootEnvelope: migrated.targetRootEnvelope,
+        sourceManifestDigestHex: migrated.sourceManifestDigestHex,
+        catalogueDigestHex: migrated.catalogueDigestHex,
+        stagingDigestHex: migrated.stagingDigestHex,
+        stagedObjects: migrated.stagedObjects,
+        stagedAttachments: migrated.stagedAttachments,
+        recipientGrants: migrated.recipientGrants,
+        metadataLookupKeyEnvelope: migrated.metadataLookupKeyEnvelope,
+        sharingHierarchy: migrated.sharingHierarchy,
+      },
+    )
     const helperAccount = {
       deploymentId: account.deploymentId,
       ownerId: '423e4567-e89b-42d3-a456-426614174000',
@@ -250,6 +266,7 @@ try {
     inheritanceRecipientRoot.dispose()
     helperRoot.dispose()
     restoredMigratedRoot.dispose()
+    reconciledMigration.targetRoot.dispose()
     migrated.targetRoot.dispose()
     legacyMigrationKey.dispose()
     root.dispose()
@@ -264,6 +281,8 @@ try {
         migrated.catalogueDigestHex === migrationCatalogue.digestHex &&
         Object.keys(migrated.targetRoot).length === 0 &&
         Object.keys(restoredMigratedRoot).length === 0 &&
+        Object.keys(reconciledMigration.targetRoot).length === 0 &&
+        reconciledMigration.stagingDigestHex === migrated.stagingDigestHex &&
         migrated.targetRootEnvelope?.v === 2 &&
         !('metadataLookupKey' in migrated),
       contactRecipientKey: Object.keys(restoredRecipientKey).length === 0 && wrongEpochDenied,
@@ -299,7 +318,7 @@ try {
     checks: [
       'SRI-valid self-contained artifact performs OPAQUE and stable-root operations',
       'root-bound object-key envelope round-trips in the public artifact',
-      'migration API persists and restores only an encrypted target-root envelope and opaque handle',
+      'migration API cold-reconciles the encrypted target-root envelope and staged outputs as opaque authority',
       'helper-root-bound recipient private-key envelope restores only an opaque handle',
       'recipient private-key envelope rejects stale relationship epoch',
       'inheritance recipient private-key envelope cold-opens and rejects stale relationship epoch',

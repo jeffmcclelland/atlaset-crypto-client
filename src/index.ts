@@ -82,6 +82,7 @@ export {
   deriveLegacyMigrationKey,
   digestMigrationCatalogue,
   rotateAccountKeyHierarchy,
+  reconcileStagedAccountKeyHierarchy,
   openMigratedAccountRootEnvelope,
   openMigratedSharingPrivateKeyEnvelope,
   type LegacyMigrationKeyHandle,
@@ -98,6 +99,8 @@ export {
   type StagedMigrationRecipientGrantV1,
   type RotatedSharingHierarchyV1,
   type RotatedAccountHierarchyV1,
+  type StagedAccountHierarchyV1,
+  type ReconciledAccountHierarchyV1,
 } from './accountMigration'
 
 export {

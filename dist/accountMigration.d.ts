@@ -154,6 +154,31 @@ export interface RotatedAccountHierarchyV1 {
     metadataLookupKeyEnvelope: ProtocolEnvelopeV2 | null;
     sharingHierarchy: RotatedSharingHierarchyV1 | null;
 }
+export interface StagedAccountHierarchyV1 {
+    v: 1;
+    targetRootEnvelope: ProtocolEnvelopeV2;
+    sourceManifestDigestHex: string;
+    catalogueDigestHex: string;
+    stagingDigestHex: string;
+    stagedObjects: StagedMigrationObjectV1[];
+    stagedAttachments: StagedMigrationAttachmentV1[];
+    recipientGrants: StagedMigrationRecipientGrantV1[];
+    metadataLookupKeyEnvelope: ProtocolEnvelopeV2 | null;
+    sharingHierarchy: RotatedSharingHierarchyV1 | null;
+}
+export interface ReconciledAccountHierarchyV1 {
+    v: 1;
+    targetRoot: AccountRootHandle;
+    sourceManifestDigestHex: string;
+    catalogueDigestHex: string;
+    stagingDigestHex: string;
+    targetRootEpoch: number;
+    stagedObjectCount: number;
+    stagedAttachmentCount: number;
+    recipientGrantCount: number;
+    metadataLookupKeyPresent: boolean;
+    sharingHierarchyPresent: boolean;
+}
 export interface LegacyMigrationKeyHandle {
     readonly isDisposed: boolean;
     dispose(): void;
@@ -162,6 +187,7 @@ export declare function digestMigrationCatalogue(catalogue: Omit<MigrationCatalo
 export declare function deriveLegacyMigrationKey(password: string, salt: Uint8Array): Promise<LegacyMigrationKeyHandle>;
 export declare function openMigratedSharingPrivateKeyEnvelope(root: AccountRootHandle, envelope: ProtocolEnvelopeV2, context: ReturnType<typeof createMigrationSecretContext>): Promise<RecipientPrivateKeyHandle>;
 export declare function openMigratedAccountRootEnvelope(sourceKeyHandle: LegacyMigrationKeyHandle, envelope: ProtocolEnvelopeV2, catalogue: MigrationCatalogueV1): Promise<AccountRootHandle>;
+export declare function reconcileStagedAccountKeyHierarchy(sourceKeyHandle: LegacyMigrationKeyHandle, catalogue: MigrationCatalogueV1, staged: StagedAccountHierarchyV1): Promise<ReconciledAccountHierarchyV1>;
 export declare function rotateAccountKeyHierarchy(sourceKeyHandle: LegacyMigrationKeyHandle, catalogue: MigrationCatalogueV1, sources: MigrationCatalogueSource[]): Promise<RotatedAccountHierarchyV1>;
 export {};
 //# sourceMappingURL=accountMigration.d.ts.map

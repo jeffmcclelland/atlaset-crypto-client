@@ -149,6 +149,14 @@ root handle after revalidating the complete catalogue. It exports no raw root,
 OEK, DEK, metadata lookup key, sharing private key or generic derived MEK. The
 Atlaset application must not replace this seam with local legacy crypto.
 
+`reconcileStagedAccountKeyHierarchy` cold-reopens that same operation-bound
+target-root envelope and accepts only the complete versioned staged outputs. It
+revalidates catalogue and per-output digests, opens root-wrapped OEKs locally,
+authenticates staged object/file ciphertext plus wrapped metadata and sharing
+authority, and recomputes the exact staging digest. Its result contains only the
+opaque target-root handle, recorded digests, epoch, bounded counts and presence
+flags. Missing, extra, substituted or malformed outputs fail closed.
+
 The target generation remains staged: this operation does not activate it,
 retire the old generation, mutate Supabase, select a KMS, or authorize a real
 account migration. Durable exact-batch coordination and pre-activation current-

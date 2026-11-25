@@ -13,10 +13,12 @@ import {
   openMigratedAccountRootEnvelope,
   openMigratedSharingPrivateKeyEnvelope,
   openObjectKeyEnvelope,
+  reconcileStagedAccountKeyHierarchy,
   rotateAccountKeyHierarchy,
   type LegacyMigrationKeyHandle,
   type MigrationCatalogueSource,
   type MigrationCatalogueV1,
+  type StagedAccountHierarchyV1,
 } from '../src/index'
 import { decryptData, encryptData } from '../src/dataEncryption'
 
@@ -265,6 +267,64 @@ describe('account hierarchy migration boundary', () => {
     sharingPrivateKey.dispose()
     value.recipient.privateKey.dispose()
     result.targetRoot.dispose()
+    value.sourceKey.dispose()
+  })
+
+  it('cold-reopens and reconciles only a complete exact staged generation', async () => {
+    const value = await fixture()
+    const rotated = await rotateAccountKeyHierarchy(value.sourceKey, value.catalogue, value.sources)
+    const staged = {
+      v: 1,
+      targetRootEnvelope: rotated.targetRootEnvelope,
+      sourceManifestDigestHex: rotated.sourceManifestDigestHex,
+      catalogueDigestHex: rotated.catalogueDigestHex,
+      stagingDigestHex: rotated.stagingDigestHex,
+      stagedObjects: rotated.stagedObjects,
+      stagedAttachments: rotated.stagedAttachments,
+      recipientGrants: rotated.recipientGrants,
+      metadataLookupKeyEnvelope: rotated.metadataLookupKeyEnvelope,
+      sharingHierarchy: rotated.sharingHierarchy,
+    } satisfies StagedAccountHierarchyV1
+
+    const reconciled = await reconcileStagedAccountKeyHierarchy(
+      value.sourceKey,
+      value.catalogue,
+      staged,
+    )
+    expect(reconciled).toMatchObject({
+      v: 1,
+      sourceManifestDigestHex: value.catalogue.sourceManifestDigestHex,
+      catalogueDigestHex: value.catalogue.digestHex,
+      stagingDigestHex: rotated.stagingDigestHex,
+      targetRootEpoch: value.catalogue.targetRootEpoch,
+      stagedObjectCount: 1,
+      stagedAttachmentCount: 1,
+      recipientGrantCount: 1,
+      metadataLookupKeyPresent: true,
+      sharingHierarchyPresent: true,
+    })
+    expect(Object.keys(reconciled.targetRoot)).toEqual([])
+    expect(JSON.stringify(reconciled.targetRoot)).toBe('{}')
+
+    await expect(reconcileStagedAccountKeyHierarchy(value.sourceKey, value.catalogue, {
+      ...staged,
+      stagedObjects: [],
+    })).rejects.toThrow('incomplete')
+    await expect(reconcileStagedAccountKeyHierarchy(value.sourceKey, value.catalogue, {
+      ...staged,
+      stagedObjects: [...staged.stagedObjects, staged.stagedObjects[0]],
+    })).rejects.toThrow('extras')
+
+    const replacement = await rotateAccountKeyHierarchy(value.sourceKey, value.catalogue, value.sources)
+    await expect(reconcileStagedAccountKeyHierarchy(value.sourceKey, value.catalogue, {
+      ...staged,
+      targetRootEnvelope: replacement.targetRootEnvelope,
+    })).rejects.toThrow('authentication failed')
+
+    replacement.targetRoot.dispose()
+    reconciled.targetRoot.dispose()
+    rotated.targetRoot.dispose()
+    value.recipient.privateKey.dispose()
     value.sourceKey.dispose()
   })
 

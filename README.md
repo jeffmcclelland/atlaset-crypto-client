@@ -28,7 +28,9 @@ The package root now exposes the v2 contract:
 - a migration-only complete-catalogue hierarchy rotation operation that keeps
   legacy and fresh keys package-internal and returns only an opaque target-root
   handle plus an operation-bound encrypted target-root envelope, versioned
-  staged ciphertext, wrapped OEKs, rebuilt grants and digests.
+  staged ciphertext, wrapped OEKs, rebuilt grants and digests; and a cold
+  reconciliation operation that reopens the stored root only as an opaque handle
+  while authenticating the exact complete staged generation.
 
 Secret handles serialize as empty objects and expose only `dispose` and
 `isDisposed`. They reduce accidental leakage; they are not an enclave or a
@@ -49,8 +51,9 @@ import { deriveMEKFromPassword } from 'atlaset-crypto-client/legacy-migration'
 ```
 
 New recovery or inheritance code must never use that subpath. Atlaset's M7
-migration path must call `rotateAccountKeyHierarchy`; it must not import these
-raw helpers or implement an app-local fallback.
+migration path must call `rotateAccountKeyHierarchy` and
+`reconcileStagedAccountKeyHierarchy`; it must not import these raw helpers or
+implement an app-local fallback.
 
 ## Verification
 
