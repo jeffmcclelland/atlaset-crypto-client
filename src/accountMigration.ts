@@ -572,6 +572,22 @@ async function outputDigest(value: readonly unknown[]): Promise<string> {
   return hex(await sha256(canonicalJsonBytes(value)))
 }
 
+function canonicalProtocolEnvelope(envelope: ProtocolEnvelopeV2): readonly unknown[] {
+  return [envelope.v, envelope.alg, envelope.nonce_b64u, envelope.ciphertext_b64u]
+}
+
+function canonicalEncryptedEnvelope(envelope: EncryptedEnvelope): readonly unknown[] {
+  return [envelope.algorithm, envelope.nonce, envelope.ciphertext]
+}
+
+function canonicalStagedCiphertext(value: StagedMigrationCiphertextV1): readonly unknown[] {
+  return [value.v, value.algorithm, value.slot, canonicalEncryptedEnvelope(value.envelope)]
+}
+
+function canonicalSealedGrant(value: SealedGrantV2): readonly unknown[] {
+  return [value.v, value.alg, value.ciphertext_b64u]
+}
+
 function assertStagedCiphertext(
   value: StagedMigrationCiphertextV1,
   label: string,
@@ -671,8 +687,8 @@ export async function reconcileStagedAccountKeyHierarchy(
           await decryptData(cipher.envelope, oek)
         }
         const digest = await outputDigest([1, catalogue.digestHex, value.family, value.objectId,
-          value.objectVersion, value.sourceDigestHex, value.wrappedOek,
-          value.ciphertext.map((cipher) => [cipher.slot, cipher.envelope])])
+          value.objectVersion, value.sourceDigestHex, canonicalProtocolEnvelope(value.wrappedOek),
+          value.ciphertext.map(canonicalStagedCiphertext)])
         if (value.outputDigestHex !== digest) throw new Error('Staged migration object digest does not match')
         targetOeks.set(entryKey(value), new Uint8Array(oek))
       } finally { oek.fill(0) }
@@ -720,7 +736,8 @@ export async function reconcileStagedAccountKeyHierarchy(
       try { await decryptData(value.encryptedFileData.envelope, dek) } finally { dek.fill(0) }
       const digest = await outputDigest([1, catalogue.digestHex, value.family, value.objectId,
         value.objectVersion, value.sourceDigestHex, value.parentFamily, value.parentObjectId,
-        value.parentObjectVersion, value.encryptedFileKey, value.encryptedFileData])
+        value.parentObjectVersion, canonicalStagedCiphertext(value.encryptedFileKey),
+        canonicalStagedCiphertext(value.encryptedFileData)])
       if (value.outputDigestHex !== digest) throw new Error('Staged migration attachment digest does not match')
     }
 
@@ -754,7 +771,7 @@ export async function reconcileStagedAccountKeyHierarchy(
       }
       decodeBase64Url(value.publicKeyB64u, 32)
       const digest = await outputDigest([1, catalogue.digestHex, value.groupId,
-        value.publicKeyB64u, value.privateKeyEnvelope])
+        value.publicKeyB64u, canonicalProtocolEnvelope(value.privateKeyEnvelope)])
       if (value.outputDigestHex !== digest) throw new Error('Staged sharing hierarchy digest does not match')
       const context = createMigrationSecretContext(targetAccount, { ...binding,
         secretKind: 'sharing-private-key', family: privateEntry.family,
@@ -806,7 +823,7 @@ export async function reconcileStagedAccountKeyHierarchy(
           recipientId: value.recipientId, recipientKeyId: value.recipientKeyId,
           recipientPublicKeyB64u: value.recipientPublicKeyB64u })
         const digest = await outputDigest([1, catalogue.digestHex, entry.family, entry.objectId,
-          entry.sourceDigestHex, context.kind, value.grant])
+          entry.sourceDigestHex, context.kind, canonicalSealedGrant(value.grant)])
         if (digest === value.outputDigestHex) matches.push(entry)
       }
       if (matches.length !== 1) throw new Error('Staged migration recipient grant does not match its catalogue')
@@ -814,11 +831,13 @@ export async function reconcileStagedAccountKeyHierarchy(
     }
     if (unusedGrantEntries.size !== 0) throw new Error('Staged migration recipient grants are incomplete')
 
-    const stagingDigestHex = await outputDigest([1, catalogue.digestHex, staged.targetRootEnvelope,
+    const stagingDigestHex = await outputDigest([1, catalogue.digestHex,
+      canonicalProtocolEnvelope(staged.targetRootEnvelope),
       staged.stagedObjects.map((value) => value.outputDigestHex),
       staged.stagedAttachments.map((value) => value.outputDigestHex),
       staged.recipientGrants.map((value) => value.outputDigestHex),
-      staged.metadataLookupKeyEnvelope,
+      staged.metadataLookupKeyEnvelope
+        ? canonicalProtocolEnvelope(staged.metadataLookupKeyEnvelope) : null,
       staged.sharingHierarchy?.outputDigestHex ?? null])
     if (stagingDigestHex !== staged.stagingDigestHex) {
       throw new Error('Staged account hierarchy digest does not match')
@@ -926,8 +945,8 @@ export async function rotateAccountKeyHierarchy(
         const wrappedOek = await wrapObjectKey(targetRoot, newOek,
           createObjectKeyContext(targetAccount, entry.objectId))
         const outputDigestHex = await outputDigest([1, catalogue.digestHex, entry.family, entry.objectId,
-          entry.objectVersion, entry.sourceDigestHex, wrappedOek,
-          ciphertext.map((value) => [value.slot, value.envelope])])
+          entry.objectVersion, entry.sourceDigestHex, canonicalProtocolEnvelope(wrappedOek),
+          ciphertext.map(canonicalStagedCiphertext)])
         stagedObjects.push({ v: 1, family: entry.family, objectId: entry.objectId,
           objectVersion: entry.objectVersion, sourceDigestHex: entry.sourceDigestHex,
           wrappedOek, ciphertext, outputDigestHex })
@@ -962,7 +981,9 @@ export async function rotateAccountKeyHierarchy(
             envelope: await encryptData(plaintext, newDek) }
           const outputDigestHex = await outputDigest([1, catalogue.digestHex, entry.family,
             entry.objectId, entry.objectVersion, entry.sourceDigestHex, parentEntry.family,
-            parentEntry.objectId, parentEntry.objectVersion, encryptedFileKey, encryptedFileData])
+            parentEntry.objectId, parentEntry.objectVersion,
+            canonicalStagedCiphertext(encryptedFileKey),
+            canonicalStagedCiphertext(encryptedFileData)])
           stagedAttachments.push({ v: 1, family: entry.family, objectId: entry.objectId,
             objectVersion: entry.objectVersion, sourceDigestHex: entry.sourceDigestHex,
             parentFamily: parentEntry.family, parentObjectId: parentEntry.objectId,
@@ -1006,7 +1027,8 @@ export async function rotateAccountKeyHierarchy(
         const privateKeyEnvelope = await sealProtocolEnvelope(wrapKey, keypair.privateKey, context)
         sharingHierarchy = { v: 1, groupId: sharingPublic.adapter.groupId, publicKeyB64u,
           privateKeyEnvelope, outputDigestHex: await outputDigest([1, catalogue.digestHex,
-            sharingPublic.adapter.groupId, publicKeyB64u, privateKeyEnvelope]) }
+            sharingPublic.adapter.groupId, publicKeyB64u,
+            canonicalProtocolEnvelope(privateKeyEnvelope)]) }
       } finally { keypair.privateKey.fill(0); wrapKey.fill(0) }
     }
 
@@ -1026,7 +1048,7 @@ export async function rotateAccountKeyHierarchy(
         recipientId: entry.adapter.recipientId, recipientKeyId: entry.adapter.recipientKeyId,
         recipientPublicKeyB64u: entry.adapter.recipientPublicKeyB64u, grant,
         outputDigestHex: await outputDigest([1, catalogue.digestHex, entry.family, entry.objectId,
-          entry.sourceDigestHex, context.kind, grant]) })
+          entry.sourceDigestHex, context.kind, canonicalSealedGrant(grant)]) })
     }
 
     const targetRootBytes = copyAccountRoot(targetRoot)
@@ -1035,11 +1057,12 @@ export async function rotateAccountKeyHierarchy(
       targetRootEnvelope = await sealProtocolEnvelope(sourceKey, targetRootBytes,
         targetRootContext(catalogue))
     } finally { targetRootBytes.fill(0) }
-    const stagingDigestHex = await outputDigest([1, catalogue.digestHex, targetRootEnvelope,
+    const stagingDigestHex = await outputDigest([1, catalogue.digestHex,
+      canonicalProtocolEnvelope(targetRootEnvelope),
       stagedObjects.map((value) => value.outputDigestHex),
       stagedAttachments.map((value) => value.outputDigestHex),
       recipientGrants.map((value) => value.outputDigestHex),
-      metadataLookupKeyEnvelope,
+      metadataLookupKeyEnvelope ? canonicalProtocolEnvelope(metadataLookupKeyEnvelope) : null,
       sharingHierarchy?.outputDigestHex ?? null])
     return { v: 1, targetRoot, targetRootEnvelope,
       sourceManifestDigestHex: catalogue.sourceManifestDigestHex,

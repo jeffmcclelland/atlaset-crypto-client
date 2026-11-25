@@ -43,6 +43,14 @@ function sequence(length: number, offset: number): Uint8Array {
   return Uint8Array.from({ length }, (_, index) => (index + offset) & 0xff)
 }
 
+function reorderedJson<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(reorderedJson) as T
+  if (!value || typeof value !== 'object') return value
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>)
+    .sort(([left], [right]) => right.localeCompare(left))
+    .map(([key, item]) => [key, reorderedJson(item)])) as T
+}
+
 function legacyEncryptBytes(key: Uint8Array, plaintext: Uint8Array, nonceOffset: number): string {
   const nonce = sequence(_sodium.crypto_secretbox_NONCEBYTES, nonceOffset)
   const ciphertext = _sodium.crypto_secretbox_easy(plaintext, nonce, key)
@@ -286,10 +294,11 @@ describe('account hierarchy migration boundary', () => {
       sharingHierarchy: rotated.sharingHierarchy,
     } satisfies StagedAccountHierarchyV1
 
+    const stored = reorderedJson(staged)
     const reconciled = await reconcileStagedAccountKeyHierarchy(
       value.sourceKey,
       value.catalogue,
-      staged,
+      stored,
     )
     expect(reconciled).toMatchObject({
       v: 1,
@@ -307,17 +316,17 @@ describe('account hierarchy migration boundary', () => {
     expect(JSON.stringify(reconciled.targetRoot)).toBe('{}')
 
     await expect(reconcileStagedAccountKeyHierarchy(value.sourceKey, value.catalogue, {
-      ...staged,
+      ...stored,
       stagedObjects: [],
     })).rejects.toThrow('incomplete')
     await expect(reconcileStagedAccountKeyHierarchy(value.sourceKey, value.catalogue, {
-      ...staged,
-      stagedObjects: [...staged.stagedObjects, staged.stagedObjects[0]],
+      ...stored,
+      stagedObjects: [...stored.stagedObjects, stored.stagedObjects[0]],
     })).rejects.toThrow('extras')
 
     const replacement = await rotateAccountKeyHierarchy(value.sourceKey, value.catalogue, value.sources)
     await expect(reconcileStagedAccountKeyHierarchy(value.sourceKey, value.catalogue, {
-      ...staged,
+      ...stored,
       targetRootEnvelope: replacement.targetRootEnvelope,
     })).rejects.toThrow('authentication failed')
 

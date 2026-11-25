@@ -153,7 +153,8 @@ Atlaset application must not replace this seam with local legacy crypto.
 target-root envelope and accepts only the complete versioned staged outputs. It
 revalidates catalogue and per-output digests, opens root-wrapped OEKs locally,
 authenticates staged object/file ciphertext plus wrapped metadata and sharing
-authority, and recomputes the exact staging digest. Its result contains only the
+authority, and recomputes the exact staging digest from fixed-order arrays so
+JSON/JSONB object-key reordering cannot change it. Its result contains only the
 opaque target-root handle, recorded digests, epoch, bounded counts and presence
 flags. Missing, extra, substituted or malformed outputs fail closed.
 
