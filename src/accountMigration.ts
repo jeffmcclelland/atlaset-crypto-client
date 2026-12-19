@@ -62,6 +62,8 @@ export type MigrationLookupAdapter =
   | { kind: 'item_label'; category: 'map_node' | 'attachment' }
   | { kind: 'document_folder_name'; mapId: string; parentId: string }
   | { kind: 'map_tag_name'; mapId: string }
+  | { kind: 'map_view_name'; mapId: string }
+  | { kind: 'map_view_group_name'; viewId: string }
   | { kind: 'relationship_role'; mapId: string; lowId: string; highId: string }
   | { kind: 'relationship_containment'; mapId: string; sourceId: string; targetId: string }
 
@@ -318,6 +320,14 @@ function assertLookupAdapter(lookup: MigrationLookupAdapter): void {
       assertExactKeys(lookup, ['kind', 'mapId'], 'Migration lookup adapter')
       if (!UUID.test(lookup.mapId)) throw new Error('Migration lookup map scope is invalid')
       return
+    case 'map_view_name':
+      assertExactKeys(lookup, ['kind', 'mapId'], 'Migration lookup adapter')
+      if (!UUID.test(lookup.mapId)) throw new Error('Migration View lookup scope is invalid')
+      return
+    case 'map_view_group_name':
+      assertExactKeys(lookup, ['kind', 'viewId'], 'Migration lookup adapter')
+      if (!UUID.test(lookup.viewId)) throw new Error('Migration Group lookup scope is invalid')
+      return
     case 'relationship_role':
       assertExactKeys(lookup, ['kind', 'mapId', 'lowId', 'highId'], 'Migration lookup adapter')
       if (!UUID.test(lookup.mapId) || !UUID.test(lookup.lowId) || !UUID.test(lookup.highId)
@@ -342,6 +352,8 @@ function canonicalLookupAdapter(lookup: MigrationLookupAdapter): readonly unknow
     case 'item_label': return [lookup.kind, lookup.category]
     case 'document_folder_name': return [lookup.kind, lookup.mapId, lookup.parentId]
     case 'map_tag_name': return [lookup.kind, lookup.mapId]
+    case 'map_view_name': return [lookup.kind, lookup.mapId]
+    case 'map_view_group_name': return [lookup.kind, lookup.viewId]
     case 'relationship_role': return [lookup.kind, lookup.mapId, lookup.lowId, lookup.highId]
     case 'relationship_containment': return [lookup.kind, lookup.mapId, lookup.sourceId,
       lookup.targetId]
@@ -457,15 +469,19 @@ function assertEntry(entry: MigrationCatalogueEntryV1, schema: MigrationCatalogu
       content_unmapped_item: 'item_label',
       content_document_folder: 'document_folder_name',
       content_map_tag: 'map_tag_name',
+      content_map_view_group: 'map_view_group_name',
     }
-    const generic = new Set(['content_annotation', 'content_map_view', 'content_map_view_group',
+    const generic = new Set(['content_annotation', 'content_map_view',
       'content_table_configuration', 'content_unmapped_system_item'])
     const relationship = entry.family === 'content_relationship'
       && (adapter.lookup?.kind === 'relationship_role'
         || adapter.lookup?.kind === 'relationship_containment')
     if ((expected[entry.family] && adapter.lookup?.kind !== expected[entry.family])
       || (entry.family === 'content_relationship' && !relationship)
-      || (generic.has(entry.family) && adapter.lookup !== undefined)
+      || (entry.family === 'content_map_view' && adapter.lookup !== undefined
+        && adapter.lookup.kind !== 'map_view_name')
+      || (generic.has(entry.family) && entry.family !== 'content_map_view'
+        && adapter.lookup !== undefined)
       || (!expected[entry.family] && !generic.has(entry.family)
         && entry.family !== 'content_relationship')) {
       throw new Error('Migration object lookup adapter is unsupported or missing')
@@ -714,6 +730,14 @@ function lookupInputFromPayload(adapter: MigrationLookupAdapter, payload: unknow
   if (adapter.kind === 'map_tag_name') {
     if (typeof payload.name !== 'string') throw new Error('Migrated tag name is missing')
     return { kind: adapter.kind, mapId: adapter.mapId, value: payload.name }
+  }
+  if (adapter.kind === 'map_view_name' || adapter.kind === 'map_view_group_name') {
+    if (payload.version !== 1 || typeof payload.name !== 'string') {
+      throw new Error('Migrated View or Group name is missing')
+    }
+    return adapter.kind === 'map_view_name'
+      ? { kind: adapter.kind, mapId: adapter.mapId, value: payload.name }
+      : { kind: adapter.kind, viewId: adapter.viewId, value: payload.name }
   }
   const role = payload.role ?? payload.relationshipType
   const sourceId = payload.sourceId ?? payload.sourceItemId

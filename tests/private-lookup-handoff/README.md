@@ -37,12 +37,15 @@ following shapes with a string `value` in addition to the listed fields.
 | `item_label` | `category` in `map_node` or `attachment` | Item label, including the user-visible document label |
 | `document_folder_name` | `mapId`, `parentId` (UUID or literal `root`) | Folder name |
 | `map_tag_name` | `mapId` | Tag name |
+| `map_view_name` | `mapId` | User-defined View name |
+| `map_view_group_name` | `viewId` | Group name within one View |
 | `relationship_role` | `mapId`, `lowId`, `highId`, `direction` | Canonical uppercase role code matching `^[A-Z][A-Z0-9_]*$`, excluding `CONTAINS` |
 
 Reject noncanonical UUIDs including uppercase input. Use ascending, distinct
 canonical endpoint UUIDs. Direction is `forward` from low to high, `reverse`
 from high to low or `symmetric`. Atlaset restores true direction from the
-encrypted payload. No filename, View or Group comparisons. No secret
+encrypted payload. No filename comparisons. View and Group comparison kinds
+were added for server-enforced duplicate rejection after owner approval. No secret
 material or comparison inputs in diagnostics.
 
 Retain the exact v1 comparison algorithm. Normalize the value with JavaScript
@@ -96,7 +99,7 @@ node run.mjs --bundle /path/to/browser-release.js
 node run.mjs --browser /path/to/browser-release.js
 ~~~
 
-`--vectors` checks nine fixed answers with Node's test-only HMAC reference.
+`--vectors` checks eleven fixed answers with Node's test-only HMAC reference.
 In the package's internal test suite also call
 `verifyKnownAnswers(deriveForSyntheticKey, vectors)` from [acceptance.mjs](acceptance.mjs)
 using the private implementation with **public test bytes 00 through 1f**.

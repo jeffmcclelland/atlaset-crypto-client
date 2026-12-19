@@ -7,11 +7,11 @@ const vectors = JSON.parse(readFileSync(new URL('./vectors.json', import.meta.ur
 const syntheticKey = Uint8Array.from({ length: 32 }, (_, index) => index)
 
 describe('private lookup fixed answers', () => {
-  it('matches all nine comparison encodings with the package implementation', async () => {
+  it('matches all eleven comparison encodings with the package implementation', async () => {
     const count = await verifyKnownAnswers(
       (binding, input) => derivePrivateLookupHashForKey(syntheticKey, binding.ownerId, input),
       vectors,
     )
-    expect(count).toBe(9)
+    expect(count).toBe(11)
   })
 })

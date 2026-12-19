@@ -55,13 +55,20 @@ export async function verifyCandidate(api, { binding, cases, migration }) {
     check(await derive(key, { ...item, value: '  ' }) === null, 'Empty label')
     const tag = cases[4].input
     const role = cases[6].input
+    const view = cases[9].input
+    const group = cases[10].input
     const other = 'abcd0000-0000-4000-8000-000000000009'
     check(await derive(key, { ...tag, mapId: other }) !== expected[4], 'Tag map scope')
     check(await derive(key, { ...role, highId: other }) !== expected[6], 'Pair scope')
     check(await derive(key, { ...role, mapId: other }) !== expected[6], 'Relationship map scope')
+    check(await derive(key, { ...view, mapId: other }) !== expected[9], 'View map scope')
+    check(await derive(key, { ...group, viewId: other }) !== expected[10], 'Group View scope')
     for (const input of [
-      ...['attachment_filename', 'map_view_name', 'map_view_group_name', 'unknown'].map(kind => ({ ...tag, kind })),
+      ...['attachment_filename', 'unknown'].map(kind => ({ ...tag, kind })),
       { ...tag, mapId: tag.mapId.toUpperCase() }, { ...tag, extra: true },
+      { ...view, mapId: view.mapId.toUpperCase() },
+      { ...group, viewId: group.viewId.toUpperCase() },
+      { ...group, mapId: tag.mapId },
       { ...item, category: 'user_map' }, { ...role, direction: 'unknown' },
       { ...role, lowId: role.highId, highId: role.lowId }, { ...role, value: 'CONTAINS' },
       { ...role, highId: role.lowId },

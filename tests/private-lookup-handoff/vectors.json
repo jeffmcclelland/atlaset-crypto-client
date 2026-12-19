@@ -87,6 +87,22 @@
         "value": "IS_BUSINESS_PARTNER_OF"
       },
       "hash": "47540ef86a0e1b5137e85c6c0f18044f3e49cafda96fc7b6e9304bea0ba1a6d7"
+    },
+    {
+      "input": {
+        "kind": "map_view_name",
+        "mapId": "abcd0000-0000-4000-8000-000000000002",
+        "value": " Two   words "
+      },
+      "hash": "c78ccf2f9b6134d16b3d554b6020f45483270cbd7594cd41f574ce56a31788f4"
+    },
+    {
+      "input": {
+        "kind": "map_view_group_name",
+        "viewId": "abcd0000-0000-4000-8000-000000000005",
+        "value": "Two words"
+      },
+      "hash": "8a7de68f1f8398ef08b4c95a4b4e7b57cee78d86ef82acc2a1e7ed2cfda23fc1"
     }
   ],
   "migration": {

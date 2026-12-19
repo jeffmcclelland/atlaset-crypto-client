@@ -17,6 +17,8 @@ export type PrivateLookupInput =
   | { kind: 'item_label'; category: 'map_node' | 'attachment'; value: string }
   | { kind: 'document_folder_name'; mapId: string; parentId: string; value: string }
   | { kind: 'map_tag_name'; mapId: string; value: string }
+  | { kind: 'map_view_name'; mapId: string; value: string }
+  | { kind: 'map_view_group_name'; viewId: string; value: string }
   | { kind: 'relationship_role'; mapId: string; lowId: string; highId: string;
       direction: 'forward' | 'reverse' | 'symmetric'; value: string }
 
@@ -123,6 +125,16 @@ function encodedInput(ownerId: string, input: PrivateLookupInput): string | null
       assertExactKeys(candidate, ['kind', 'mapId', 'value'], 'Private lookup input')
       canonicalUuid(candidate.mapId as string, 'mapId')
       fields = [candidate.mapId as string]
+      break
+    case 'map_view_name':
+      assertExactKeys(candidate, ['kind', 'mapId', 'value'], 'Private lookup input')
+      canonicalUuid(candidate.mapId as string, 'mapId')
+      fields = [candidate.mapId as string]
+      break
+    case 'map_view_group_name':
+      assertExactKeys(candidate, ['kind', 'viewId', 'value'], 'Private lookup input')
+      canonicalUuid(candidate.viewId as string, 'viewId')
+      fields = [candidate.viewId as string]
       break
     case 'relationship_role':
       assertExactKeys(candidate, ['kind', 'mapId', 'lowId', 'highId', 'direction', 'value'],

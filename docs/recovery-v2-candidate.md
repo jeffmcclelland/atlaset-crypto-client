@@ -1,6 +1,6 @@
 # Recovery and inheritance v2 crypto candidate
 
-Status: `0.3.0-candidate.4`, including the M7 migration extension and private
+Status: `0.3.0-candidate.5`, including the M7 migration extension and private
 lookup candidate. Owner exact-candidate review is required before freeze or
 publication; independent review is optional.
 
@@ -159,8 +159,9 @@ JSON/JSONB object-key reordering cannot change it. Its result contains only the
 opaque target-root handle, recorded digests, epoch, bounded counts and presence
 flags. Missing, extra, substituted or malformed outputs fail closed.
 
-Catalogue v2 rotates approved encrypted object families without inventing View,
-Group or filename comparison kinds. It produces private lookups only for item
+Catalogue v2 rotates approved encrypted object families and derives scope-bound
+equality hashes for View names within a map and Group names within a View.
+It produces private lookups for item
 labels, folder names, map tags and non-containment relationship roles.
 Containment is checked against authenticated ciphertext without a role lookup.
 The legacy relationship row's public role and endpoints are compared with the

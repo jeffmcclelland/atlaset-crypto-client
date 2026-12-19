@@ -14,6 +14,8 @@ if (mode === '--vectors') {
       item_label: [input.category],
       document_folder_name: [input.mapId, input.parentId],
       map_tag_name: [input.mapId],
+      map_view_name: [input.mapId],
+      map_view_group_name: [input.viewId],
       relationship_role: [input.mapId, input.lowId, input.highId, input.direction],
     }[input.kind]
     const text = input.value.trim().replace(/\s+/gu, ' ').toLowerCase()

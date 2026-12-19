@@ -1,6 +1,6 @@
 # atlaset-crypto-client
 
-Auditable browser cryptography for Atlaset. Version `0.3.0-candidate.4` is the
+Auditable browser cryptography for Atlaset. Version `0.3.0-candidate.5` is the
 review-gated recovery and inheritance v2 candidate; it is not published, frozen,
 or approved for production use.
 
@@ -43,7 +43,7 @@ security boundary against hostile same-origin JavaScript.
 comparison key at registration. `openMetadataLookupKey(root, binding, envelope)`
 returns an opaque disposable handle on cold login or same-root recovery.
 `derivePrivateLookupHash(handle, input)` accepts only item labels, document
-folder names, map tag names and relationship roles with their fixed public
+folder names, map tag names, View names, Group names and relationship roles with their fixed public
 scopes. The package owns normalization and HMAC-SHA-256 encoding; neither the
 key nor arbitrary signing authority crosses the API. Missing or damaged
 lookup authority must block app use rather than create a replacement during a
