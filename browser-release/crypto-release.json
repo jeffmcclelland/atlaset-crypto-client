@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "releaseId": "atlaset-crypto-client@0.3.0-candidate.3",
+  "releaseId": "atlaset-crypto-client@0.3.0-candidate.4",
   "package": {
     "name": "atlaset-crypto-client",
-    "version": "0.3.0-candidate.3"
+    "version": "0.3.0-candidate.4"
   },
   "protocol": {
     "version": 2,
     "opaqueProfileId": "atlaset-opaque-v2-serenity-1.1.0-ristretto255-sha512-argon2id-m65536-t3-p4",
     "sourceCommit": "8a683b01522e75e9c98c6de562de5327a5afe625",
-    "buildSourceCommit": "a19c4913ac9d12249742f9736b58d72b6f967d8e"
+    "buildSourceCommit": "0ed67cab35e2215f3d7ad0f8811d4166dfebcc94"
   },
   "artifact": {
-    "file": "atlaset-crypto.ebd21e02a8539d5f93be7e42bc21d46197ac80a2c9841fa6bbfb7b966988ef12.js",
+    "file": "atlaset-crypto.5b8d298ab62ce19cd7ce8d290a44848e013cce54c95751c33de6b6035bb5ba16.js",
     "format": "iife",
     "global": "__ATLASSET_CRYPTO_RELEASE__",
-    "bytes": 1542634,
-    "sha256": "ebd21e02a8539d5f93be7e42bc21d46197ac80a2c9841fa6bbfb7b966988ef12",
-    "sha384": "fa1d9214b90c1acadf8db51c53345910aef8f42fc841d2dc61f76d6573125d66f82ea8d29587fdc19f2fb15e6d32517e",
-    "integrity": "sha384-+h2SFLkMGsrfjbUcUzRZEK749C/IQdLcYfdtZXMSXWb4LqjSlYf9wZ8vsV5tMlF+"
+    "bytes": 1546049,
+    "sha256": "5b8d298ab62ce19cd7ce8d290a44848e013cce54c95751c33de6b6035bb5ba16",
+    "sha384": "ecee8fa43183e83493982c95f4954b817c4d6d4098a4963c0b0020fe952655c081c8728908a7159c3e272e0af7a99b5b",
+    "integrity": "sha384-7O6PpDGD6DSTmCyV9JVLgXxNbUCYpJY8CwAg/pUmVcCByHKJCKcVnD4nLgr3qZtb"
   },
   "sbom": {
     "file": "crypto-sbom.cdx.json",
     "format": "CycloneDX-1.6",
-    "sha256": "1ff7d367bf41df6346c71c467835c60cf4809a59f8a7e68a688fc10e7e5abf11"
+    "sha256": "b1380b8139c09ef455edec2bf08e976746520ff11cb33aff920665ae7ffd2aa6"
   },
   "inputs": {
-    "packageJsonSha256": "feea42ad33fa2de0abfea7715ebe0b7851f2bc92d2085b22803b949ab11cbeb7",
-    "packageLockSha256": "957e45214a4efdf76166e5e2a6f4b776ad5dcd597ff5d93e62ee506a3aba95fb",
+    "packageJsonSha256": "0f336a1456413515127dc23bcf4994ba9c11021de43400c62849238577547450",
+    "packageLockSha256": "8a38aa513673006886d4a25a013106073cf60fbf2416fd3a16bed3506baafaae",
     "recoveryVector": {
       "file": "vectors/recovery-v2-candidate-v1.json",
       "sha256": "2274c7cc1c8ec65534d345179c33d33c51913fdb82e12a2212fb91896db4753e"
