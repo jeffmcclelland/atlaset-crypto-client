@@ -6,8 +6,8 @@
     "component": {
       "type": "library",
       "name": "atlaset-crypto-client",
-      "version": "0.3.0-candidate.4",
-      "purl": "pkg:npm/atlaset-crypto-client@0.3.0-candidate.4"
+      "version": "0.3.0-candidate.5",
+      "purl": "pkg:npm/atlaset-crypto-client@0.3.0-candidate.5"
     }
   },
   "components": [
