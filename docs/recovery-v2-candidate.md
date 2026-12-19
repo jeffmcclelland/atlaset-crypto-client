@@ -1,6 +1,6 @@
 # Recovery and inheritance v2 crypto candidate
 
-Status: `0.3.0-candidate.3`, including the M7 migration extension and private
+Status: `0.3.0-candidate.4`, including the M7 migration extension and private
 lookup candidate. Owner exact-candidate review is required before freeze or
 publication; independent review is optional.
 
@@ -158,6 +158,15 @@ authority, and recomputes the exact staging digest from fixed-order arrays so
 JSON/JSONB object-key reordering cannot change it. Its result contains only the
 opaque target-root handle, recorded digests, epoch, bounded counts and presence
 flags. Missing, extra, substituted or malformed outputs fail closed.
+
+Catalogue v2 rotates approved encrypted object families without inventing View,
+Group or filename comparison kinds. It produces private lookups only for item
+labels, folder names, map tags and non-containment relationship roles.
+Containment is checked against authenticated ciphertext without a role lookup.
+The legacy relationship row's public role and endpoints are compared with the
+authenticated source before rotation; those fields are absent from the
+catalogue. Attachment filename ciphertext is re-encrypted under the new parent
+object key and included in the staged digest and cold reconciliation.
 
 The target generation remains staged: this operation does not activate it,
 retire the old generation, mutate Supabase, select a KMS, or authorize a real

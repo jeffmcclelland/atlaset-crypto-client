@@ -1,6 +1,6 @@
 # atlaset-crypto-client
 
-Auditable browser cryptography for Atlaset. Version `0.3.0-candidate.3` is the
+Auditable browser cryptography for Atlaset. Version `0.3.0-candidate.4` is the
 review-gated recovery and inheritance v2 candidate; it is not published, frozen,
 or approved for production use.
 

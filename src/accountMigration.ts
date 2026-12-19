@@ -63,6 +63,7 @@ export type MigrationLookupAdapter =
   | { kind: 'document_folder_name'; mapId: string; parentId: string }
   | { kind: 'map_tag_name'; mapId: string }
   | { kind: 'relationship_role'; mapId: string; lowId: string; highId: string }
+  | { kind: 'relationship_containment'; mapId: string; sourceId: string; targetId: string }
 
 export type MigrationEntryAdapter =
   | { kind: 'legacy-object'; lookup?: MigrationLookupAdapter }
@@ -118,6 +119,7 @@ export interface LegacyObjectMigrationSource {
   sourceDigestHex: string
   encryptedOek: string
   payloads: Array<{ slot: string; envelope: EncryptedEnvelope }>
+  legacyRelationship?: { mapId: string; sourceId: string; targetId: string; role: string }
 }
 
 export interface LegacyAttachmentMigrationSource {
@@ -128,6 +130,7 @@ export interface LegacyAttachmentMigrationSource {
   sourceDigestHex: string
   encryptedFileKey: EncryptedEnvelope
   encryptedFileData: EncryptedEnvelope
+  encryptedMetadata?: EncryptedEnvelope | null
 }
 
 export interface LegacyMetadataKeyMigrationSource {
@@ -173,6 +176,7 @@ export interface StagedMigrationAttachmentV1 {
   parentObjectVersion: number
   encryptedFileKey: StagedMigrationCiphertextV1
   encryptedFileData: StagedMigrationCiphertextV1
+  encryptedMetadata?: StagedMigrationCiphertextV1 | null
   outputDigestHex: string
 }
 
@@ -321,6 +325,13 @@ function assertLookupAdapter(lookup: MigrationLookupAdapter): void {
         throw new Error('Migration lookup relationship scope is invalid')
       }
       return
+    case 'relationship_containment':
+      assertExactKeys(lookup, ['kind', 'mapId', 'sourceId', 'targetId'], 'Migration lookup adapter')
+      if (!UUID.test(lookup.mapId) || !UUID.test(lookup.sourceId) || !UUID.test(lookup.targetId)
+        || lookup.sourceId === lookup.targetId) {
+        throw new Error('Migration containment scope is invalid')
+      }
+      return
     default:
       throw new Error('Migration lookup adapter is unsupported')
   }
@@ -332,6 +343,8 @@ function canonicalLookupAdapter(lookup: MigrationLookupAdapter): readonly unknow
     case 'document_folder_name': return [lookup.kind, lookup.mapId, lookup.parentId]
     case 'map_tag_name': return [lookup.kind, lookup.mapId]
     case 'relationship_role': return [lookup.kind, lookup.mapId, lookup.lowId, lookup.highId]
+    case 'relationship_containment': return [lookup.kind, lookup.mapId, lookup.sourceId,
+      lookup.targetId]
   }
 }
 
@@ -342,8 +355,9 @@ function assertAdapter(adapter: MigrationEntryAdapter, schema: MigrationCatalogu
       if (schema === ACCOUNT_MIGRATION_CATALOGUE_SCHEMA) {
         assertExactKeys(adapter, ['kind'], 'Migration adapter')
       } else {
-        assertExactKeys(adapter, ['kind', 'lookup'], 'Migration adapter')
-        assertLookupAdapter(adapter.lookup!)
+        assertExactKeys(adapter, adapter.lookup === undefined ? ['kind'] : ['kind', 'lookup'],
+          'Migration adapter')
+        if (adapter.lookup !== undefined) assertLookupAdapter(adapter.lookup)
       }
       return
     case 'legacy-metadata-key':
@@ -440,11 +454,20 @@ function assertEntry(entry: MigrationCatalogueEntryV1, schema: MigrationCatalogu
   if (schema === ACCOUNT_MIGRATION_CATALOGUE_SCHEMA_V2 && adapter.kind === 'legacy-object') {
     const expected: Record<string, MigrationLookupAdapter['kind']> = {
       content_item: 'item_label',
+      content_unmapped_item: 'item_label',
       content_document_folder: 'document_folder_name',
       content_map_tag: 'map_tag_name',
-      content_relationship: 'relationship_role',
     }
-    if (!expected[entry.family] || adapter.lookup?.kind !== expected[entry.family]) {
+    const generic = new Set(['content_annotation', 'content_map_view', 'content_map_view_group',
+      'content_table_configuration', 'content_unmapped_system_item'])
+    const relationship = entry.family === 'content_relationship'
+      && (adapter.lookup?.kind === 'relationship_role'
+        || adapter.lookup?.kind === 'relationship_containment')
+    if ((expected[entry.family] && adapter.lookup?.kind !== expected[entry.family])
+      || (entry.family === 'content_relationship' && !relationship)
+      || (generic.has(entry.family) && adapter.lookup !== undefined)
+      || (!expected[entry.family] && !generic.has(entry.family)
+        && entry.family !== 'content_relationship')) {
       throw new Error('Migration object lookup adapter is unsupported or missing')
     }
   }
@@ -678,7 +701,7 @@ function canonicalStagedLookup(value: StagedMigrationLookupV1): readonly unknown
   return [value.family, value.objectId, value.objectVersion, value.lookupHash]
 }
 
-function lookupInputFromPayload(adapter: MigrationLookupAdapter, payload: unknown): PrivateLookupInput {
+function lookupInputFromPayload(adapter: MigrationLookupAdapter, payload: unknown): PrivateLookupInput | null {
   assertRecord(payload, 'Migration lookup payload')
   if (adapter.kind === 'item_label') {
     if (typeof payload.label !== 'string') throw new Error('Migrated item label is missing')
@@ -692,32 +715,51 @@ function lookupInputFromPayload(adapter: MigrationLookupAdapter, payload: unknow
     if (typeof payload.name !== 'string') throw new Error('Migrated tag name is missing')
     return { kind: adapter.kind, mapId: adapter.mapId, value: payload.name }
   }
-  if (typeof payload.role !== 'string' || typeof payload.sourceId !== 'string'
-    || typeof payload.targetId !== 'string' || typeof payload.direction !== 'string') {
+  const role = payload.role ?? payload.relationshipType
+  const sourceId = payload.sourceId ?? payload.sourceItemId
+  const targetId = payload.targetId ?? payload.targetItemId
+  if (typeof role !== 'string' || typeof sourceId !== 'string'
+    || typeof targetId !== 'string' || payload.mapId !== adapter.mapId
+    || (payload.role !== undefined && payload.relationshipType !== undefined
+      && payload.role !== payload.relationshipType)
+    || (payload.sourceId !== undefined && payload.sourceItemId !== undefined
+      && payload.sourceId !== payload.sourceItemId)
+    || (payload.targetId !== undefined && payload.targetItemId !== undefined
+      && payload.targetId !== payload.targetItemId)) {
     throw new Error('Migrated relationship lookup payload is incomplete')
   }
-  const forward = payload.sourceId === adapter.lowId && payload.targetId === adapter.highId
-  const reverse = payload.sourceId === adapter.highId && payload.targetId === adapter.lowId
+  if (adapter.kind === 'relationship_containment') {
+    if (role !== 'CONTAINS' || sourceId !== adapter.sourceId || targetId !== adapter.targetId) {
+      throw new Error('Migrated containment does not match its catalogue')
+    }
+    return null
+  }
+  if (role === 'CONTAINS') throw new Error('Containment cannot use a relationship role lookup')
+  const forward = sourceId === adapter.lowId && targetId === adapter.highId
+  const reverse = sourceId === adapter.highId && targetId === adapter.lowId
   if (!forward && !reverse) throw new Error('Migrated relationship endpoints do not match')
-  if (payload.direction !== 'symmetric'
-    && payload.direction !== (forward ? 'forward' : 'reverse')) {
+  const symmetricRoles = new Set(['IS_SPOUSE_OR_CIVIL_PARTNER_OF', 'IS_DOMESTIC_PARTNER_OF',
+    'IS_FAMILY_RELATED_TO', 'IS_BUSINESS_PARTNER_OF', 'IS_CO_OWNER_WITH'])
+  const direction = symmetricRoles.has(role) ? 'symmetric' : forward ? 'forward' : 'reverse'
+  if (payload.direction !== undefined && payload.direction !== direction) {
     throw new Error('Migrated relationship direction does not match its endpoints')
   }
   return { kind: adapter.kind, mapId: adapter.mapId, lowId: adapter.lowId,
-    highId: adapter.highId, direction: payload.direction as 'forward' | 'reverse' | 'symmetric',
-    value: payload.role }
+    highId: adapter.highId, direction: direction as 'forward' | 'reverse' | 'symmetric',
+    value: role }
 }
 
 async function stagedLookupForObject(
   handle: MetadataLookupKeyHandle,
   entry: MigrationCatalogueEntryV1,
   payload: unknown,
-): Promise<StagedMigrationLookupV1> {
+): Promise<StagedMigrationLookupV1 | null> {
   if (entry.adapter.kind !== 'legacy-object' || !entry.adapter.lookup) {
     throw new Error('Migration lookup adapter is missing')
   }
-  const lookupHash = await derivePrivateLookupHash(handle,
-    lookupInputFromPayload(entry.adapter.lookup, payload))
+  const input = lookupInputFromPayload(entry.adapter.lookup, payload)
+  if (input === null) return null
+  const lookupHash = await derivePrivateLookupHash(handle, input)
   if (lookupHash === null) throw new Error('Migration lookup value is empty')
   return { family: entry.family, objectId: entry.objectId,
     objectVersion: entry.objectVersion, lookupHash }
@@ -776,13 +818,16 @@ export async function reconcileStagedAccountKeyHierarchy(
   }
 
   const expectedObjects = catalogue.entries.filter((entry) => entry.adapter.kind === 'legacy-object')
+  const expectedLookupObjects = expectedObjects.filter((entry) =>
+    entry.adapter.kind === 'legacy-object' && entry.adapter.lookup !== undefined
+      && entry.adapter.lookup.kind !== 'relationship_containment')
   const expectedAttachments = catalogue.entries.filter((entry) => entry.adapter.kind === 'legacy-attachment')
   const expectedGrants = catalogue.entries.filter((entry) => entry.adapter.kind === 'recipient-grant')
   const metadataEntries = catalogue.entries.filter((entry) => entry.adapter.kind === 'legacy-metadata-key')
   const sharingPublicEntries = catalogue.entries.filter((entry) => entry.adapter.kind === 'recreate-sharing-public')
   const sharingPrivateEntries = catalogue.entries.filter((entry) => entry.adapter.kind === 'rotate-sharing-private')
   if (staged.stagedObjects.length !== expectedObjects.length
-    || (v2 && staged.stagedLookups?.length !== expectedObjects.length)
+    || (v2 && staged.stagedLookups?.length !== expectedLookupObjects.length)
     || staged.stagedAttachments.length !== expectedAttachments.length
     || staged.recipientGrants.length !== expectedGrants.length
     || (staged.metadataLookupKeyEnvelope !== null) !== (metadataEntries.length === 1)
@@ -836,11 +881,12 @@ export async function reconcileStagedAccountKeyHierarchy(
           const plaintext = await decryptData(cipher.envelope, oek)
           if (cipher.slot === 'encrypted_data') lookupPayload = plaintext
         }
-        if (v2) {
+        if (v2 && expected.adapter.kind === 'legacy-object' && expected.adapter.lookup) {
           if (lookupPayload === undefined || !lookupHandle) {
             throw new Error('Staged migration lookup source is missing')
           }
-          expectedLookups.push(await stagedLookupForObject(lookupHandle, expected, lookupPayload))
+          const lookup = await stagedLookupForObject(lookupHandle, expected, lookupPayload)
+          if (lookup) expectedLookups.push(lookup)
         }
         const digest = await outputDigest([1, catalogue.digestHex, value.family, value.objectId,
           value.objectVersion, value.sourceDigestHex, canonicalProtocolEnvelope(value.wrappedOek),
@@ -872,6 +918,7 @@ export async function reconcileStagedAccountKeyHierarchy(
       assertExactKeys(value, [
         'v', 'family', 'objectId', 'objectVersion', 'sourceDigestHex', 'parentFamily',
         'parentObjectId', 'parentObjectVersion', 'encryptedFileKey', 'encryptedFileData',
+        ...(v2 ? ['encryptedMetadata'] : []),
         'outputDigestHex',
       ], 'Staged migration attachment')
       if (value.v !== 1 || typeof value.family !== 'string' || typeof value.objectId !== 'string'
@@ -891,6 +938,12 @@ export async function reconcileStagedAccountKeyHierarchy(
       }
       assertStagedCiphertext(value.encryptedFileKey, 'Staged migration file-key ciphertext')
       assertStagedCiphertext(value.encryptedFileData, 'Staged migration file-data ciphertext')
+      if (v2 && value.encryptedMetadata !== null) {
+        assertStagedCiphertext(value.encryptedMetadata!, 'Staged migration metadata ciphertext')
+        if (value.encryptedMetadata?.slot !== 'encrypted_data') {
+          throw new Error('Staged migration metadata slot is invalid')
+        }
+      }
       if (value.encryptedFileKey.slot !== 'encrypted_file_key'
         || value.encryptedFileData.slot !== 'encrypted_file_data') {
         throw new Error('Staged migration attachment slots are invalid')
@@ -898,6 +951,7 @@ export async function reconcileStagedAccountKeyHierarchy(
       const parentKey = `${value.parentFamily}${ENTRY_SEPARATOR}${value.parentObjectId}${ENTRY_SEPARATOR}${value.parentObjectVersion}`
       const parentOek = targetOeks.get(parentKey)
       if (!parentOek) throw new Error('Staged migration attachment parent key is unavailable')
+      if (v2 && value.encryptedMetadata) await decryptData(value.encryptedMetadata.envelope, parentOek)
       const wrapped = await decryptData(value.encryptedFileKey.envelope, parentOek) as { dek?: unknown }
       if (!wrapped || typeof wrapped !== 'object' || Array.isArray(wrapped)
         || Object.keys(wrapped).length !== 1 || !Array.isArray(wrapped.dek) || wrapped.dek.length !== 32
@@ -909,7 +963,8 @@ export async function reconcileStagedAccountKeyHierarchy(
       const digest = await outputDigest([1, catalogue.digestHex, value.family, value.objectId,
         value.objectVersion, value.sourceDigestHex, value.parentFamily, value.parentObjectId,
         value.parentObjectVersion, canonicalStagedCiphertext(value.encryptedFileKey),
-        canonicalStagedCiphertext(value.encryptedFileData)])
+        canonicalStagedCiphertext(value.encryptedFileData),
+        ...(v2 ? [value.encryptedMetadata ? canonicalStagedCiphertext(value.encryptedMetadata) : null] : [])])
       if (value.outputDigestHex !== digest) throw new Error('Staged migration attachment digest does not match')
     }
 
@@ -1035,12 +1090,15 @@ export async function reconcileStagedAccountKeyHierarchy(
 
 function sourceMap(catalogue: MigrationCatalogueV1, sources: MigrationCatalogueSource[]): Map<string, MigrationCatalogueSource> {
   if (!Array.isArray(sources)) throw new Error('Migration sources must be an array')
+  const v2 = catalogue.schema === ACCOUNT_MIGRATION_CATALOGUE_SCHEMA_V2
   const result = new Map<string, MigrationCatalogueSource>()
   for (const source of sources) {
     assertRecord(source, 'Migration source')
     const sharedKeys = ['kind', 'family', 'objectId', 'objectVersion', 'sourceDigestHex']
     if (source.kind === 'legacy-object') {
-      assertExactKeys(source, [...sharedKeys, 'encryptedOek', 'payloads'], 'Migration source')
+      assertExactKeys(source, [...sharedKeys, 'encryptedOek', 'payloads',
+        ...(v2 && source.family === 'content_relationship' ? ['legacyRelationship'] : [])],
+      'Migration source')
       if (typeof source.encryptedOek !== 'string' || !Array.isArray(source.payloads)
         || source.payloads.length < 1 || source.payloads.length > 256) {
         throw new Error('Migration object source is malformed')
@@ -1050,10 +1108,25 @@ function sourceMap(catalogue: MigrationCatalogueV1, sources: MigrationCatalogueS
         assertExactKeys(payload, ['slot', 'envelope'], 'Migration object payload')
         assertEncryptedEnvelope(payload.envelope, 'Migration object envelope')
       }
+      if (v2 && source.family === 'content_relationship') {
+        assertRecord(source.legacyRelationship, 'Migration relationship source')
+        assertExactKeys(source.legacyRelationship, ['mapId', 'sourceId', 'targetId', 'role'],
+          'Migration relationship source')
+        if (!UUID.test(source.legacyRelationship.mapId)
+          || !UUID.test(source.legacyRelationship.sourceId)
+          || !UUID.test(source.legacyRelationship.targetId)
+          || typeof source.legacyRelationship.role !== 'string') {
+          throw new Error('Migration relationship source is malformed')
+        }
+      }
     } else if (source.kind === 'legacy-attachment') {
-      assertExactKeys(source, [...sharedKeys, 'encryptedFileKey', 'encryptedFileData'], 'Migration source')
+      assertExactKeys(source, [...sharedKeys, 'encryptedFileKey', 'encryptedFileData',
+        ...(v2 ? ['encryptedMetadata'] : [])], 'Migration source')
       assertEncryptedEnvelope(source.encryptedFileKey, 'Migration attachment key envelope')
       assertEncryptedEnvelope(source.encryptedFileData, 'Migration attachment data envelope')
+      if (v2 && source.encryptedMetadata !== null) {
+        assertEncryptedEnvelope(source.encryptedMetadata!, 'Migration attachment metadata envelope')
+      }
     } else if (source.kind === 'legacy-metadata-key') {
       assertExactKeys(source, [...sharedKeys, 'encryptedMetadataLookupKey'], 'Migration source')
       if (typeof source.encryptedMetadataLookupKey !== 'string') {
@@ -1132,11 +1205,22 @@ export async function rotateAccountKeyHierarchy(
             envelope: await encryptData(plaintext, newOek) })
         }
         if (ciphertext.length < 1) throw new Error('Migration object has no ciphertext payload')
-        if (v2) {
+        if (v2 && entry.family === 'content_relationship') {
+          assertRecord(lookupPayload, 'Migration relationship payload')
+          const publicRelationship = source.legacyRelationship!
+          if ((lookupPayload.role ?? lookupPayload.relationshipType) !== publicRelationship.role
+            || (lookupPayload.sourceId ?? lookupPayload.sourceItemId) !== publicRelationship.sourceId
+            || (lookupPayload.targetId ?? lookupPayload.targetItemId) !== publicRelationship.targetId
+            || lookupPayload.mapId !== publicRelationship.mapId) {
+            throw new Error('Migrated relationship differs from its retained public row')
+          }
+        }
+        if (v2 && entry.adapter.lookup) {
           if (lookupPayload === undefined || !lookupHandle) {
             throw new Error('Migration lookup source is missing')
           }
-          stagedLookups.push(await stagedLookupForObject(lookupHandle, entry, lookupPayload))
+          const lookup = await stagedLookupForObject(lookupHandle, entry, lookupPayload)
+          if (lookup) stagedLookups.push(lookup)
         }
         const wrappedOek = await wrapObjectKey(targetRoot, newOek,
           createObjectKeyContext(targetAccount, entry.objectId))
@@ -1175,16 +1259,21 @@ export async function rotateAccountKeyHierarchy(
           const encryptedFileData: StagedMigrationCiphertextV1 = { v: 1,
             algorithm: 'xsalsa20-poly1305', slot: 'encrypted_file_data',
             envelope: await encryptData(plaintext, newDek) }
+          const encryptedMetadata: StagedMigrationCiphertextV1 | null = v2 && source.encryptedMetadata
+            ? { v: 1, algorithm: 'xsalsa20-poly1305', slot: 'encrypted_data',
+              envelope: await encryptData(await decryptData(source.encryptedMetadata, oldParentOek), parentOek) }
+            : null
           const outputDigestHex = await outputDigest([1, catalogue.digestHex, entry.family,
             entry.objectId, entry.objectVersion, entry.sourceDigestHex, parentEntry.family,
             parentEntry.objectId, parentEntry.objectVersion,
             canonicalStagedCiphertext(encryptedFileKey),
-            canonicalStagedCiphertext(encryptedFileData)])
+            canonicalStagedCiphertext(encryptedFileData),
+            ...(v2 ? [encryptedMetadata ? canonicalStagedCiphertext(encryptedMetadata) : null] : [])])
           stagedAttachments.push({ v: 1, family: entry.family, objectId: entry.objectId,
             objectVersion: entry.objectVersion, sourceDigestHex: entry.sourceDigestHex,
             parentFamily: parentEntry.family, parentObjectId: parentEntry.objectId,
             parentObjectVersion: parentEntry.objectVersion, encryptedFileKey,
-            encryptedFileData, outputDigestHex })
+            encryptedFileData, ...(v2 ? { encryptedMetadata } : {}), outputDigestHex })
         } finally { oldDek.fill(0) }
       } finally { oldParentOek.fill(0); newDek.fill(0) }
     }
