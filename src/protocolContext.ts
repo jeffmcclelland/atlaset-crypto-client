@@ -14,6 +14,7 @@ export type ProtocolContextKind =
   | 'opaque-credential'
   | 'password-root'
   | 'object-key'
+  | 'metadata-lookup-key'
   | 'contact-recipient-key'
   | 'inheritance-recipient-key'
   | 'word-root'
@@ -132,6 +133,12 @@ export function createObjectKeyContext(
 ): ProtocolContext<'object-key'> {
   assertCanonicalUuid(objectId, 'objectId')
   return createContext('object-key', account, [objectId])
+}
+
+export function createMetadataLookupKeyContext(
+  account: AccountContext,
+): ProtocolContext<'metadata-lookup-key'> {
+  return createContext('metadata-lookup-key', account, [])
 }
 
 export interface ContactRecipientKeyContextInput {

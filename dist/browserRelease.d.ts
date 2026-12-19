@@ -1,6 +1,6 @@
 import * as api from './index';
 export declare const BROWSER_RELEASE_GLOBAL: "__ATLASSET_CRYPTO_RELEASE__";
-export declare const BROWSER_RELEASE_PACKAGE_VERSION: "0.3.0-candidate.2";
+export declare const BROWSER_RELEASE_PACKAGE_VERSION: "0.3.0-candidate.3";
 export interface AtlasetCryptoBrowserRelease {
     readonly schemaVersion: 1;
     readonly packageName: 'atlaset-crypto-client';

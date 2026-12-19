@@ -3,11 +3,11 @@ export declare const OPAQUE_CANDIDATE_PROFILE_ID: "atlaset-opaque-v2-serenity-1.
 /**
  * Review-gated candidate. These values are passed explicitly where the upstream
  * API permits it; the suite fields document the pinned Serenity build and must
- * be independently checked before this profile is frozen or published.
+ * receive exact-candidate owner review before this profile is frozen or published.
  */
 export declare const OPAQUE_CANDIDATE_PROFILE: Readonly<{
     readonly id: "atlaset-opaque-v2-serenity-1.1.0-ristretto255-sha512-argon2id-m65536-t3-p4";
-    readonly status: "candidate-requires-independent-review";
+    readonly status: "candidate-requires-owner-review";
     readonly implementation: "@serenity-kit/opaque";
     readonly implementationVersion: "1.1.0";
     readonly upstreamSourceCommit: "ca1cb22f03b9e456159ce367e2975124f87f5ad8";
@@ -31,6 +31,7 @@ export declare const OPAQUE_CANDIDATE_PROFILE: Readonly<{
 }>;
 export declare const PASSWORD_ROOT_WRAP_PURPOSE: "atlaset/password-root-wrap/v2";
 export declare const OBJECT_KEY_WRAP_PURPOSE: "atlaset/object-key-wrap/v2";
+export declare const METADATA_LOOKUP_KEY_WRAP_PURPOSE: "atlaset/metadata-lookup-key-wrap/v2";
 export declare const CONTACT_RECIPIENT_KEY_WRAP_PURPOSE: "atlaset/contact-recipient-key-wrap/v2";
 export declare const INHERITANCE_RECIPIENT_KEY_WRAP_PURPOSE: "atlaset/inheritance-recipient-key-wrap/v2";
 export declare const WORD_ROOT_WRAP_PURPOSE: "atlaset/word-root-wrap/v2";

@@ -1,6 +1,6 @@
 # atlaset-crypto-client
 
-Auditable browser cryptography for Atlaset. Version `0.3.0-candidate.2` is the
+Auditable browser cryptography for Atlaset. Version `0.3.0-candidate.3` is the
 review-gated recovery and inheritance v2 candidate; it is not published, frozen,
 or approved for production use.
 
@@ -15,6 +15,7 @@ The package root now exposes the v2 contract:
 - stable account-root creation, password wrapping and ordinary-password rewrap;
 - root-bound, object-UUID-bound 32-byte object-key wrapping without exporting a
   raw root or generic derived master key;
+- root-bound private lookup key envelopes and disposable comparison handles;
 - BIP39 English 12-word recovery kits using raw 128-bit entropy;
 - Ed25519 root-possession proofs bound to the complete security mutation and its
   explicit factor-preservation or replacement policy;
@@ -35,6 +36,26 @@ The package root now exposes the v2 contract:
 Secret handles serialize as empty objects and expose only `dispose` and
 `isDisposed`. They reduce accidental leakage; they are not an enclave or a
 security boundary against hostile same-origin JavaScript.
+
+## Private lookup candidate
+
+`createMetadataLookupKeyEnvelope(root, binding)` creates a fresh root-bound
+comparison key at registration. `openMetadataLookupKey(root, binding, envelope)`
+returns an opaque disposable handle on cold login or same-root recovery.
+`derivePrivateLookupHash(handle, input)` accepts only item labels, document
+folder names, map tag names and relationship roles with their fixed public
+scopes. The package owns normalization and HMAC-SHA-256 encoding; neither the
+key nor arbitrary signing authority crosses the API. Missing or damaged
+lookup authority must block app use rather than create a replacement during a
+read.
+
+Migration catalogue v2 binds each required comparison adapter to its exact
+family, object identity, version and source digest. Rotation produces a fresh
+normal root-bound lookup envelope and an ordered `stagedLookups` list. Cold
+reconciliation authenticates the encrypted payloads, recomputes every lookup
+and verifies the exact list and complete staging digest. Catalogue v1 remains
+separate. Atlaset storage, registration, SQL, permission checks and rollout are
+separate integration work.
 
 The exact candidate profile, wire formats, source provenance and known limits are
 in [`docs/recovery-v2-candidate.md`](docs/recovery-v2-candidate.md). Synthetic
@@ -67,6 +88,8 @@ npm run vectors:generate
 npm run test:browser-vectors
 npm run build
 npm audit
+node tests/private-lookup-handoff/run.mjs --vectors
+node tests/private-lookup-handoff/run.mjs --module dist/index.js
 ```
 
 `vectors:generate` must leave the committed vector byte-identical. The browser
@@ -75,6 +98,6 @@ registration/login/export-key/root-open flow plus root-bound object-key,
 recovery-contact and inheritance-recipient envelopes and the inheritance
 manifest proof, plus the migration-only opaque-handle and staged-grant boundary.
 
-Package publication, an SRI/self-contained browser artifact, app integration and
-production operation are separate milestones. Independent cryptographic review
-is required before this candidate is frozen or released.
+Package publication, app integration and production operation are separate
+gates. Owner review of the exact candidate is required before freeze or
+release; independent review is optional.

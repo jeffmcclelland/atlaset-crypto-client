@@ -372,7 +372,7 @@ export async function generateRecoveryV2CandidateVectors() {
 
   return {
     schema: 'atlaset-recovery-v2-candidate-v1',
-    status: 'candidate-requires-independent-review',
+    status: 'candidate-requires-owner-review',
     syntheticPublicInputsOnly: true,
     profile: OPAQUE_CANDIDATE_PROFILE,
     account,

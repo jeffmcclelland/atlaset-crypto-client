@@ -272,7 +272,7 @@ try {
     root.dispose()
     const checks = {
       schema: release.schemaVersion === 1,
-      version: release.packageVersion === '0.3.0-candidate.2',
+      version: release.packageVersion === '0.3.0-candidate.3',
       profile: release.opaqueProfileId === 'atlaset-opaque-v2-serenity-1.1.0-ristretto255-sha512-argon2id-m65536-t3-p4',
       opaque: typeof start.registrationRequest === 'string',
       stableRoot: typeof publicKey === 'string',

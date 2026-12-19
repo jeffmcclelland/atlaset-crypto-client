@@ -1,0 +1,188 @@
+{
+  "binding": {
+    "deploymentId": "atlaset-local",
+    "ownerId": "abcd0000-0000-4000-8000-000000000001",
+    "rootEpoch": 1
+  },
+  "cases": [
+    {
+      "input": {
+        "kind": "item_label",
+        "category": "map_node",
+        "value": "  Two\t Words  "
+      },
+      "hash": "c761fd5a9cbcc0bece80c242211d686e184c31e6db7dff3ee31ed10969181a31"
+    },
+    {
+      "input": {
+        "kind": "item_label",
+        "category": "attachment",
+        "value": "  Two\t Words  "
+      },
+      "hash": "fd26c6f4b540f8ee5e478095f9bb567defd6667b574e61dbb67ac64824c6b4f3"
+    },
+    {
+      "input": {
+        "kind": "document_folder_name",
+        "mapId": "abcd0000-0000-4000-8000-000000000002",
+        "parentId": "root",
+        "value": "Two words"
+      },
+      "hash": "64a40b26eafb521adbd83233892a925078460c209ea50f32b4a7e88cfa92c4cd"
+    },
+    {
+      "input": {
+        "kind": "document_folder_name",
+        "mapId": "abcd0000-0000-4000-8000-000000000002",
+        "parentId": "abcd0000-0000-4000-8000-000000000003",
+        "value": "Two words"
+      },
+      "hash": "1e9aff36ea22f7f58bebca96e057dd71edf75d12a065c7be669d5a7d8269f8c5"
+    },
+    {
+      "input": {
+        "kind": "map_tag_name",
+        "mapId": "abcd0000-0000-4000-8000-000000000002",
+        "value": "Café"
+      },
+      "hash": "bd778bc0600a6d8f81514ad0814a45297bc96c5716a4a817b4da34bd8b18cfc4"
+    },
+    {
+      "input": {
+        "kind": "map_tag_name",
+        "mapId": "abcd0000-0000-4000-8000-000000000002",
+        "value": "Café"
+      },
+      "hash": "7de5290aa03498e51ec060e7d2a3a93237e75c147653fb5ea4b273ebf59fd4a4"
+    },
+    {
+      "input": {
+        "kind": "relationship_role",
+        "mapId": "abcd0000-0000-4000-8000-000000000002",
+        "lowId": "abcd0000-0000-4000-8000-000000000003",
+        "highId": "abcd0000-0000-4000-8000-000000000004",
+        "direction": "forward",
+        "value": "OWES"
+      },
+      "hash": "4cd1317bcff116baeff50c99b8a399e03ecf5342151d2aa8d0d7dc564fe1f9f4"
+    },
+    {
+      "input": {
+        "kind": "relationship_role",
+        "mapId": "abcd0000-0000-4000-8000-000000000002",
+        "lowId": "abcd0000-0000-4000-8000-000000000003",
+        "highId": "abcd0000-0000-4000-8000-000000000004",
+        "direction": "reverse",
+        "value": "OWES"
+      },
+      "hash": "ee4de99ff2597db54097e5d67c4f5233c6e267c81a7b52b784734730143f0da9"
+    },
+    {
+      "input": {
+        "kind": "relationship_role",
+        "mapId": "abcd0000-0000-4000-8000-000000000002",
+        "lowId": "abcd0000-0000-4000-8000-000000000003",
+        "highId": "abcd0000-0000-4000-8000-000000000004",
+        "direction": "symmetric",
+        "value": "IS_BUSINESS_PARTNER_OF"
+      },
+      "hash": "47540ef86a0e1b5137e85c6c0f18044f3e49cafda96fc7b6e9304bea0ba1a6d7"
+    }
+  ],
+  "migration": {
+    "password": "atlaset-synthetic-lookup-test-only",
+    "salt": [
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79
+    ],
+    "catalogue": {
+      "schema": "atlaset-account-migration-catalogue-v2",
+      "deploymentId": "atlaset-local",
+      "ownerId": "abcd0000-0000-4000-8000-000000000001",
+      "operationId": "abcd0000-0000-4000-8000-000000000004",
+      "sourceRootEpoch": 0,
+      "targetRootEpoch": 1,
+      "purpose": "retained-account-hierarchy-rotation",
+      "sourceManifestDigestHex": "4cfd63eccc4aae3388b8705807a407d510eca5e210da3d342679870a05ed8dd1",
+      "entries": [
+        {
+          "family": "content_item",
+          "objectId": "abcd0000-0000-4000-8000-000000000003",
+          "objectVersion": 1,
+          "disposition": "rotate",
+          "sourceDigestHex": "8a83d94d44b74afe4f81305048bf6e5b3f5f5ba22a2947652fdcf5b83290fc8c",
+          "sourceBytes": 1024,
+          "requiresKey": true,
+          "keyPresent": true,
+          "isBlob": false,
+          "blockerCode": null,
+          "adapter": {
+            "kind": "legacy-object",
+            "lookup": {
+              "kind": "item_label",
+              "category": "map_node"
+            }
+          }
+        },
+        {
+          "family": "profile_key",
+          "objectId": "abcd0000-0000-4000-8000-000000000001",
+          "objectVersion": 1,
+          "disposition": "rotate",
+          "sourceDigestHex": "aa2f4fa70b74a4b8851e3247959596141665da2a6bb16b4d52db4fc81653a707",
+          "sourceBytes": 1024,
+          "requiresKey": true,
+          "keyPresent": true,
+          "isBlob": false,
+          "blockerCode": null,
+          "adapter": {
+            "kind": "legacy-metadata-key"
+          }
+        }
+      ],
+      "digestHex": ""
+    },
+    "sources": [
+      {
+        "kind": "legacy-object",
+        "family": "content_item",
+        "objectId": "abcd0000-0000-4000-8000-000000000003",
+        "objectVersion": 1,
+        "sourceDigestHex": "8a83d94d44b74afe4f81305048bf6e5b3f5f5ba22a2947652fdcf5b83290fc8c",
+        "encryptedOek": "UFFSU1RVVldYWVpbXF1eX2BhYmNkZWZnbor0ReKQNjk8RqEATY3wnbnJST8swGqvh2StWIeE5naxPFG_x5Pf0Yel1Ihfpa3x",
+        "payloads": [
+          {
+            "slot": "encrypted_data",
+            "envelope": {
+              "algorithm": "xsalsa20-poly1305",
+              "nonce": "kJGSk5SVlpeYmZqbnJ2en6ChoqOkpaan",
+              "ciphertext": "sO_VEp4ukv6ouIYch9xFOaiXG_57quTOoMbTcOjN1_X5yxPhkA"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "legacy-metadata-key",
+        "family": "profile_key",
+        "objectId": "abcd0000-0000-4000-8000-000000000001",
+        "objectVersion": 1,
+        "sourceDigestHex": "aa2f4fa70b74a4b8851e3247959596141665da2a6bb16b4d52db4fc81653a707",
+        "encryptedMetadataLookupKey": "cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaH4ide3gwA4du5m-XF65ZqiymJlt768CdO6Ddaa1_hdkUeuvQ2lKroer0AMkXz9f56"
+      }
+    ]
+  }
+}

@@ -1,11 +1,11 @@
 import { type AccountContext, type RecoveryProofChallenge } from './protocolContext';
 export declare function generateRecoveryV2CandidateVectors(): Promise<{
     readonly schema: "atlaset-recovery-v2-candidate-v1";
-    readonly status: "candidate-requires-independent-review";
+    readonly status: "candidate-requires-owner-review";
     readonly syntheticPublicInputsOnly: true;
     readonly profile: Readonly<{
         readonly id: "atlaset-opaque-v2-serenity-1.1.0-ristretto255-sha512-argon2id-m65536-t3-p4";
-        readonly status: "candidate-requires-independent-review";
+        readonly status: "candidate-requires-owner-review";
         readonly implementation: "@serenity-kit/opaque";
         readonly implementationVersion: "1.1.0";
         readonly upstreamSourceCommit: "ca1cb22f03b9e456159ce367e2975124f87f5ad8";

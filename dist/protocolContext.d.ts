@@ -1,5 +1,5 @@
 declare const CONTEXT_CONSTRUCTOR: unique symbol;
-export type ProtocolContextKind = 'opaque-credential' | 'password-root' | 'object-key' | 'contact-recipient-key' | 'inheritance-recipient-key' | 'word-root' | 'recovery-proof-key' | 'recovery-proof' | 'inheritance-manifest-key' | 'inheritance-manifest' | 'migration-secret' | 'migration-recipient-grant' | 'contact-root' | 'contact-transfer' | 'inheritance-grant';
+export type ProtocolContextKind = 'opaque-credential' | 'password-root' | 'object-key' | 'metadata-lookup-key' | 'contact-recipient-key' | 'inheritance-recipient-key' | 'word-root' | 'recovery-proof-key' | 'recovery-proof' | 'inheritance-manifest-key' | 'inheritance-manifest' | 'migration-secret' | 'migration-recipient-grant' | 'contact-root' | 'contact-transfer' | 'inheritance-grant';
 export interface AccountContext {
     deploymentId: string;
     ownerId: string;
@@ -19,6 +19,7 @@ export declare function validateAccountContext(account: AccountContext): void;
 export declare function createOpaqueCredentialContext(account: AccountContext, credentialGeneration: number): ProtocolContext<'opaque-credential'>;
 export declare function createPasswordRootContext(account: AccountContext, credentialGeneration: number): ProtocolContext<'password-root'>;
 export declare function createObjectKeyContext(account: AccountContext, objectId: string): ProtocolContext<'object-key'>;
+export declare function createMetadataLookupKeyContext(account: AccountContext): ProtocolContext<'metadata-lookup-key'>;
 export interface ContactRecipientKeyContextInput {
     relationshipId: string;
     ownerId: string;

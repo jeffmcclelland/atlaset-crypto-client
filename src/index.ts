@@ -9,6 +9,7 @@ export {
   createOpaqueCredentialContext,
   createPasswordRootContext,
   createObjectKeyContext,
+  createMetadataLookupKeyContext,
   createContactRecipientKeyContext,
   createInheritanceRecipientKeyContext,
   createWordRootContext,
@@ -75,9 +76,17 @@ export {
 } from './accountRoot'
 
 export { wrapObjectKey, openObjectKeyEnvelope } from './objectKeys'
+export {
+  createMetadataLookupKeyEnvelope,
+  openMetadataLookupKey,
+  derivePrivateLookupHash,
+  type MetadataLookupKeyHandle,
+  type PrivateLookupInput,
+} from './metadataLookup'
 
 export {
   ACCOUNT_MIGRATION_CATALOGUE_SCHEMA,
+  ACCOUNT_MIGRATION_CATALOGUE_SCHEMA_V2,
   ACCOUNT_MIGRATION_PURPOSE,
   deriveLegacyMigrationKey,
   digestMigrationCatalogue,
@@ -87,6 +96,7 @@ export {
   openMigratedSharingPrivateKeyEnvelope,
   type LegacyMigrationKeyHandle,
   type MigrationEntryAdapter,
+  type MigrationLookupAdapter,
   type MigrationCatalogueEntryV1,
   type MigrationCatalogueV1,
   type MigrationCatalogueSource,
@@ -95,6 +105,7 @@ export {
   type LegacyMetadataKeyMigrationSource,
   type StagedMigrationCiphertextV1,
   type StagedMigrationObjectV1,
+  type StagedMigrationLookupV1,
   type StagedMigrationAttachmentV1,
   type StagedMigrationRecipientGrantV1,
   type RotatedSharingHierarchyV1,

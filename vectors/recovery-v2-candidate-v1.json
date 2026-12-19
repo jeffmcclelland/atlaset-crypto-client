@@ -1,10 +1,10 @@
 {
   "schema": "atlaset-recovery-v2-candidate-v1",
-  "status": "candidate-requires-independent-review",
+  "status": "candidate-requires-owner-review",
   "syntheticPublicInputsOnly": true,
   "profile": {
     "id": "atlaset-opaque-v2-serenity-1.1.0-ristretto255-sha512-argon2id-m65536-t3-p4",
-    "status": "candidate-requires-independent-review",
+    "status": "candidate-requires-owner-review",
     "implementation": "@serenity-kit/opaque",
     "implementationVersion": "1.1.0",
     "upstreamSourceCommit": "ca1cb22f03b9e456159ce367e2975124f87f5ad8",

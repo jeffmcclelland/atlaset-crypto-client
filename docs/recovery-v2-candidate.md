@@ -1,7 +1,8 @@
 # Recovery and inheritance v2 crypto candidate
 
-Status: `0.3.0-candidate.2`, including the owner-approved M7 migration extension,
-and **requires independent review** before freeze or publication.
+Status: `0.3.0-candidate.3`, including the M7 migration extension and private
+lookup candidate. Owner exact-candidate review is required before freeze or
+publication; independent review is optional.
 
 ## Exact OPAQUE candidate
 

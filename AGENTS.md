@@ -14,8 +14,9 @@ restart WP0 fixture research from this repository.
 Work only on the milestone named by `CURRENT.md`. Completed candidate and browser
 artifact checkpoints are inputs to later milestones, not invitations to redesign
 or extend them. Do not publish a package, contact a reviewer, choose a hosted key
-service, deploy an artifact, or claim the candidate is frozen before independent
-review. Use focused unit, type, build and interoperability checks; disable Sentry
+service, deploy an artifact, or claim the candidate is frozen before recorded
+owner review of the exact candidate. Independent review is optional. Use focused
+unit, type, build and interoperability checks; disable Sentry
 uploads and external reporters for local checks, keep raw logs outside Git and
 update the Atlaset `CURRENT.md` only at a coherent cross-repository checkpoint.
 

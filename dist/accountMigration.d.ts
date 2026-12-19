@@ -4,10 +4,28 @@ import { createMigrationSecretContext } from './protocolContext';
 import { type ProtocolEnvelopeV2 } from './protocolEnvelope';
 import { AccountRootHandle, RecipientPrivateKeyHandle } from './secretHandles';
 export declare const ACCOUNT_MIGRATION_CATALOGUE_SCHEMA: "atlaset-account-migration-catalogue-v1";
+export declare const ACCOUNT_MIGRATION_CATALOGUE_SCHEMA_V2: "atlaset-account-migration-catalogue-v2";
 export declare const ACCOUNT_MIGRATION_PURPOSE: "retained-account-hierarchy-rotation";
 type MigrationDisposition = 'rotate' | 'recreate' | 'retire' | 'preserve';
+export type MigrationLookupAdapter = {
+    kind: 'item_label';
+    category: 'map_node' | 'attachment';
+} | {
+    kind: 'document_folder_name';
+    mapId: string;
+    parentId: string;
+} | {
+    kind: 'map_tag_name';
+    mapId: string;
+} | {
+    kind: 'relationship_role';
+    mapId: string;
+    lowId: string;
+    highId: string;
+};
 export type MigrationEntryAdapter = {
     kind: 'legacy-object';
+    lookup?: MigrationLookupAdapter;
 } | {
     kind: 'legacy-attachment';
     parentFamily: string;
@@ -53,7 +71,7 @@ export interface MigrationCatalogueEntryV1 {
     adapter: MigrationEntryAdapter;
 }
 export interface MigrationCatalogueV1 {
-    schema: typeof ACCOUNT_MIGRATION_CATALOGUE_SCHEMA;
+    schema: typeof ACCOUNT_MIGRATION_CATALOGUE_SCHEMA | typeof ACCOUNT_MIGRATION_CATALOGUE_SCHEMA_V2;
     deploymentId: string;
     ownerId: string;
     operationId: string;
@@ -149,6 +167,7 @@ export interface RotatedAccountHierarchyV1 {
     catalogueDigestHex: string;
     stagingDigestHex: string;
     stagedObjects: StagedMigrationObjectV1[];
+    stagedLookups?: StagedMigrationLookupV1[];
     stagedAttachments: StagedMigrationAttachmentV1[];
     recipientGrants: StagedMigrationRecipientGrantV1[];
     metadataLookupKeyEnvelope: ProtocolEnvelopeV2 | null;
@@ -161,6 +180,7 @@ export interface StagedAccountHierarchyV1 {
     catalogueDigestHex: string;
     stagingDigestHex: string;
     stagedObjects: StagedMigrationObjectV1[];
+    stagedLookups?: StagedMigrationLookupV1[];
     stagedAttachments: StagedMigrationAttachmentV1[];
     recipientGrants: StagedMigrationRecipientGrantV1[];
     metadataLookupKeyEnvelope: ProtocolEnvelopeV2 | null;
@@ -174,10 +194,17 @@ export interface ReconciledAccountHierarchyV1 {
     stagingDigestHex: string;
     targetRootEpoch: number;
     stagedObjectCount: number;
+    stagedLookupCount?: number;
     stagedAttachmentCount: number;
     recipientGrantCount: number;
     metadataLookupKeyPresent: boolean;
     sharingHierarchyPresent: boolean;
+}
+export interface StagedMigrationLookupV1 {
+    family: string;
+    objectId: string;
+    objectVersion: number;
+    lookupHash: string;
 }
 export interface LegacyMigrationKeyHandle {
     readonly isDisposed: boolean;

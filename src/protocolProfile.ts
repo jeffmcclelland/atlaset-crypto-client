@@ -6,11 +6,11 @@ export const OPAQUE_CANDIDATE_PROFILE_ID =
 /**
  * Review-gated candidate. These values are passed explicitly where the upstream
  * API permits it; the suite fields document the pinned Serenity build and must
- * be independently checked before this profile is frozen or published.
+ * receive exact-candidate owner review before this profile is frozen or published.
  */
 export const OPAQUE_CANDIDATE_PROFILE = Object.freeze({
   id: OPAQUE_CANDIDATE_PROFILE_ID,
-  status: 'candidate-requires-independent-review',
+  status: 'candidate-requires-owner-review',
   implementation: '@serenity-kit/opaque',
   implementationVersion: '1.1.0',
   upstreamSourceCommit: 'ca1cb22f03b9e456159ce367e2975124f87f5ad8',
@@ -33,6 +33,7 @@ export const OPAQUE_CANDIDATE_PROFILE = Object.freeze({
 
 export const PASSWORD_ROOT_WRAP_PURPOSE = 'atlaset/password-root-wrap/v2' as const
 export const OBJECT_KEY_WRAP_PURPOSE = 'atlaset/object-key-wrap/v2' as const
+export const METADATA_LOOKUP_KEY_WRAP_PURPOSE = 'atlaset/metadata-lookup-key-wrap/v2' as const
 export const CONTACT_RECIPIENT_KEY_WRAP_PURPOSE = 'atlaset/contact-recipient-key-wrap/v2' as const
 export const INHERITANCE_RECIPIENT_KEY_WRAP_PURPOSE = 'atlaset/inheritance-recipient-key-wrap/v2' as const
 export const WORD_ROOT_WRAP_PURPOSE = 'atlaset/word-root-wrap/v2' as const

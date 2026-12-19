@@ -1,6 +1,6 @@
 {
   "name": "atlaset-crypto-client",
-  "version": "0.3.0-candidate.2",
+  "version": "0.3.0-candidate.3",
   "description": "Auditable client-side cryptography helpers for Atlaset.",
   "license": "Apache-2.0",
   "type": "module",

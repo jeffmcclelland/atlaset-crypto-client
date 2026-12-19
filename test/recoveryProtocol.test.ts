@@ -115,7 +115,7 @@ describe('M1 candidate profile and canonical contexts', () => {
   it('pins the explicit review-gated Serenity profile', () => {
     expect(OPAQUE_CANDIDATE_PROFILE).toMatchObject({
       id: OPAQUE_CANDIDATE_PROFILE_ID,
-      status: 'candidate-requires-independent-review',
+      status: 'candidate-requires-owner-review',
       implementation: '@serenity-kit/opaque',
       implementationVersion: '1.1.0',
       oprfGroup: 'ristretto255-SHA512',
