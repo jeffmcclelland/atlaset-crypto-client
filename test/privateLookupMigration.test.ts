@@ -197,6 +197,40 @@ describe('migration private lookups', () => {
     source.dispose()
   })
 
+  it('rotates an encrypted chat session without a lookup and rejects a claimed lookup', async () => {
+    const data = await fourFamilyFixture()
+    const item = data.catalogue.entries.find((entry) => entry.family === 'content_item')!
+    const itemSource = data.sources.find((source) => source.family === 'content_item')!
+    const chatId = 'abcd0000-0000-4000-8000-000000000024'
+    const sourceDigestHex = 'e'.repeat(64)
+    const chatEntry = { ...item, family: 'content_chat_session', objectId: chatId,
+      sourceDigestHex, adapter: { kind: 'legacy-object' as const } }
+    data.catalogue.entries.push(chatEntry)
+    data.catalogue.entries.sort((left, right) => left.family.localeCompare(right.family)
+      || left.objectId.localeCompare(right.objectId))
+    data.sources.push({ ...itemSource, family: 'content_chat_session', objectId: chatId,
+      sourceDigestHex })
+    data.catalogue.digestHex = await digestMigrationCatalogue(data.catalogue)
+
+    const source = await deriveLegacyMigrationKey(data.password, data.salt)
+    try {
+      const rotated = await rotateAccountKeyHierarchy(source, data.catalogue, data.sources)
+      expect(rotated.stagedObjects).toHaveLength(5)
+      expect(rotated.stagedLookups).toHaveLength(4)
+      const { targetRoot, ...staged } = rotated
+      targetRoot.dispose()
+      const verified = await reconcileStagedAccountKeyHierarchy(source, data.catalogue, staged)
+      expect(verified.stagedObjectCount).toBe(5)
+      verified.targetRoot.dispose()
+
+      data.catalogue.entries.find((entry) => entry.family === 'content_chat_session')!.adapter =
+        { kind: 'legacy-object', lookup: { kind: 'map_view_name', mapId: data.catalogue.ownerId } }
+      data.catalogue.digestHex = await digestMigrationCatalogue(data.catalogue)
+      await expect(rotateAccountKeyHierarchy(source, data.catalogue, data.sources))
+        .rejects.toThrow(/lookup adapter is unsupported or missing/u)
+    } finally { source.dispose() }
+  })
+
   it('rotates and cold-reconciles all four supported comparison families', async () => {
     const data = await fourFamilyFixture()
     const source = await deriveLegacyMigrationKey(data.password, data.salt)

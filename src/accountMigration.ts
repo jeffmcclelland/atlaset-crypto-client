@@ -471,7 +471,7 @@ function assertEntry(entry: MigrationCatalogueEntryV1, schema: MigrationCatalogu
       content_map_tag: 'map_tag_name',
       content_map_view_group: 'map_view_group_name',
     }
-    const generic = new Set(['content_annotation', 'content_map_view',
+    const generic = new Set(['content_annotation', 'content_chat_session', 'content_map_view',
       'content_table_configuration', 'content_unmapped_system_item'])
     const relationship = entry.family === 'content_relationship'
       && (adapter.lookup?.kind === 'relationship_role'
