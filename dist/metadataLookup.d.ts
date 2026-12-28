@@ -15,6 +15,14 @@ export type PrivateLookupInput = {
     mapId: string;
     value: string;
 } | {
+    kind: 'map_view_name';
+    mapId: string;
+    value: string;
+} | {
+    kind: 'map_view_group_name';
+    viewId: string;
+    value: string;
+} | {
     kind: 'relationship_role';
     mapId: string;
     lowId: string;
