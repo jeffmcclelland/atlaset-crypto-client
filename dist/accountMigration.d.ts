@@ -18,10 +18,21 @@ export type MigrationLookupAdapter = {
     kind: 'map_tag_name';
     mapId: string;
 } | {
+    kind: 'map_view_name';
+    mapId: string;
+} | {
+    kind: 'map_view_group_name';
+    viewId: string;
+} | {
     kind: 'relationship_role';
     mapId: string;
     lowId: string;
     highId: string;
+} | {
+    kind: 'relationship_containment';
+    mapId: string;
+    sourceId: string;
+    targetId: string;
 };
 export type MigrationEntryAdapter = {
     kind: 'legacy-object';
@@ -93,6 +104,12 @@ export interface LegacyObjectMigrationSource {
         slot: string;
         envelope: EncryptedEnvelope;
     }>;
+    legacyRelationship?: {
+        mapId: string;
+        sourceId: string;
+        targetId: string;
+        role: string;
+    };
 }
 export interface LegacyAttachmentMigrationSource {
     kind: 'legacy-attachment';
@@ -102,6 +119,7 @@ export interface LegacyAttachmentMigrationSource {
     sourceDigestHex: string;
     encryptedFileKey: EncryptedEnvelope;
     encryptedFileData: EncryptedEnvelope;
+    encryptedMetadata?: EncryptedEnvelope | null;
 }
 export interface LegacyMetadataKeyMigrationSource {
     kind: 'legacy-metadata-key';
@@ -139,6 +157,7 @@ export interface StagedMigrationAttachmentV1 {
     parentObjectVersion: number;
     encryptedFileKey: StagedMigrationCiphertextV1;
     encryptedFileData: StagedMigrationCiphertextV1;
+    encryptedMetadata?: StagedMigrationCiphertextV1 | null;
     outputDigestHex: string;
 }
 export interface StagedMigrationRecipientGrantV1 {
